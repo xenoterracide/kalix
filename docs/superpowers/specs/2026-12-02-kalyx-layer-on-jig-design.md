@@ -28,7 +28,9 @@ None of them tests the way this project must:
 
 - ja's unit-test path puts JUnit in the production descriptor:
   `ja require --static org.junit.jupiter` (Development wiki). The
-  published `module-info` then declares the test stack.
+  published `module-info` then declares the test stack, and test
+  fixtures lose their own artifact — or the main descriptor takes a
+  fixture cycle to keep them.
 - Jenesis states the `--patch-module` idiom "is not supported" and takes
   whitebox tests apart into test modules.
 - Maven 4's `module-info-patch.maven` dies at Surefire.
@@ -132,6 +134,10 @@ Test code lives inside the module under test for the task's duration.
 Same package, package-private access, real module graph around it. The
 production descriptor never mentions JUnit. Blackbox and integration
 suites are the same recipe with the test module as its own root.
+
+Fixtures stay separate without a shipped cycle: the fixture module
+requires the module under test, and the test task adds the reverse read
+(`--add-reads`) for its own duration. Published descriptors stay a DAG.
 
 Renovate contract:
 

@@ -12,4 +12,6 @@ module com.xenoterracide.kalyx.lock {
   requires org.codehaus.plexus.util.xml;
 
   exports com.xenoterracide.kalyx.lock;
+
+  uses java.util.spi.ToolProvider;
 }

@@ -80,9 +80,10 @@ Correct any of these:
 - `AGENTS.md` re-renders from the template. The current one still describes
   the Yarn and `.share` layout.
 - `README.md` is skip-if-exists. The stub stays until rewritten by hand.
-- `.github/workflows/` stays untouched. The human copies
-  `staged/.github/workflows/` after merge; the agent token lacks workflow
-  scope.
+- `.github/workflows/` adopts the staged renders. The token-scope premise
+  from early planning was wrong — the agent token carries workflow
+  scope — so the workflows are copied and pushed from the branch, not
+  hand-copied after merge.
 
 ## Left to the builder
 

@@ -61,7 +61,7 @@ class BomReaderTest {
   }
 
   @Test
-  void readFailsFastWhenAManagedEntryHasNoVersion() throws Exception {
+  void readFailsNamingTheFileWhenAManagedEntryHasNoVersion() throws Exception {
     var pom = this.tempDir.resolve("pom.xml");
     Files.writeString(
       pom,
@@ -81,8 +81,9 @@ class BomReaderTest {
     );
 
     assertThatThrownBy(() -> BomReader.read(pom))
-      .isInstanceOf(NullPointerException.class)
-      .hasMessageContaining("version");
+      .isInstanceOf(IllegalArgumentException.class)
+      .hasMessageContaining(pom.toString())
+      .hasMessageContaining("commons-lang3");
   }
 
   @Test

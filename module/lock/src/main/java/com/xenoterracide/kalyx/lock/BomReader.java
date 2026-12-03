@@ -26,7 +26,8 @@ public final class BomReader {
    *
    * @param pomXml the BOM pom.xml to read
    * @return the managed constraints, empty when the file has no {@code dependencyManagement} section
-   * @throws IllegalArgumentException if the file is missing or malformed
+   * @throws IllegalArgumentException if the file is missing or malformed, or a managed entry
+   *         has no {@code <version>}
    */
   public static List<BomConstraint> read(Path pomXml) {
     Objects.requireNonNull(pomXml, "pomXml");
@@ -39,7 +40,14 @@ public final class BomReader {
       return management
         .getDependencies()
         .stream()
-        .map(dep -> new BomConstraint(dep.getGroupId(), dep.getArtifactId(), dep.getVersion()))
+        .map(dep -> {
+          if (dep.getVersion() == null) {
+            throw new IllegalArgumentException(
+              "managed entry " + dep.getGroupId() + ":" + dep.getArtifactId() + " in " + pomXml + " has no <version>"
+            );
+          }
+          return new BomConstraint(dep.getGroupId(), dep.getArtifactId(), dep.getVersion());
+        })
         .toList();
     } catch (IOException | XmlPullParserException e) {
       throw new IllegalArgumentException("could not read BOM: " + pomXml, e);

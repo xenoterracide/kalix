@@ -109,6 +109,26 @@ class LockGeneratorTest {
   }
 
   @Test
+  void cachedGavFailsWhenTheOriginPurlCarriesAQualifierSuffix() throws Exception {
+    var jar = this.tempDir.resolve("org.junit.jupiter-6.1.3.jar");
+    Files.writeString(
+      this.tempDir.resolve("org.junit.jupiter-6.1.3.pom"),
+      """
+      <project>
+        <properties>
+          <origin>pkg:maven/org.junit.jupiter/junit-jupiter@6.1.3?repository=x</origin>
+        </properties>
+      </project>
+      """
+    );
+
+    assertThatThrownBy(() -> LockGenerator.cachedGav(jar))
+      .isInstanceOf(IllegalStateException.class)
+      .hasMessageContaining("unparsable <origin> purl")
+      .hasMessageContaining(jar.toString());
+  }
+
+  @Test
   void cachedGavFailsWhenTheOriginPurlIsUnparsable() throws Exception {
     var jar = this.tempDir.resolve("org.junit.jupiter-6.1.3.jar");
     Files.writeString(

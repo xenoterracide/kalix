@@ -28,7 +28,7 @@ public final class LockGenerator {
 
   private static final Pattern ORIGIN = Pattern.compile("<origin>([^<]+)</origin>");
 
-  private static final Pattern ORIGIN_PURL = Pattern.compile("pkg:maven/([^/]+)/(.+)@([^@]+)");
+  private static final Pattern ORIGIN_PURL = Pattern.compile("pkg:maven/([^/]+)/(.+)@([^@?]+)");
 
   /**
    * Generates the lock of a project from its BOM constraints, writing nothing.

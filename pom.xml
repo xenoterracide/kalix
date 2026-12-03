@@ -28,7 +28,7 @@ SPDX-License-Identifier: CC0-1.0
     <checker-qual.version>3.53.0</checker-qual.version>
     <logback-classic.version>1.6.8</logback-classic.version>
     <errorprone.core.version>2.50.0</errorprone.core.version>
-    <nullaway.version>0.14.1</nullaway.version>
+    <nullaway.version>0.14.4</nullaway.version>
     <maven-jar-plugin.version>3.5.1</maven-jar-plugin.version>
     <maven-source-plugin.version>3.4.0</maven-source-plugin.version>
     <maven-resources-plugin.version>3.5.0</maven-resources-plugin.version>

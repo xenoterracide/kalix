@@ -76,4 +76,22 @@ class LockGeneratorIT {
       .hasMessageContaining("org.apache.commons.lang3")
       .hasMessageContaining("no BOM constraint");
   }
+
+  @Test
+  void locksCleanWhenADescriptorRequiresAJdkModule() throws Exception {
+    var root = SampleProjects.writeTo(this.tempDir);
+    var descriptor = root.resolve("src/com.example.app/main/java/module-info.java");
+    Files.writeString(
+      descriptor,
+      Files.readString(descriptor).replace(
+        "requires org.apache.commons.lang3;",
+        "requires org.apache.commons.lang3;\n  requires java.logging;"
+      )
+    );
+
+    var lock = new LockGenerator().generate(root, root.resolve(".config/klx/pom.xml"));
+
+    assertThat(lock.find("product", "org.apache.commons.lang3")).isPresent();
+    assertThat(lock.find("product", "java.logging")).isEmpty();
+  }
 }

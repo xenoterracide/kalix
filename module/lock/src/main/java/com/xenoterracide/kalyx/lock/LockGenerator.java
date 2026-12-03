@@ -6,6 +6,7 @@ package com.xenoterracide.kalyx.lock;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.lang.module.ModuleFinder;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
@@ -103,7 +104,10 @@ public final class LockGenerator {
   }
 
   /**
-   * Fails naming every module a descriptor requires that the BOM does not cover.
+   * Fails naming every module a descriptor requires that neither the BOM nor the JDK provides.
+   *
+   * <p>The BOM constrains external artifacts; JDK system modules carry no GAV and are satisfied
+   * by the toolchain, so a required system module is exempt.</p>
    *
    * @param descriptors the workspace's descriptor facts
    * @param gavs the modules the BOM pins, module name to its constraint
@@ -112,13 +116,17 @@ public final class LockGenerator {
   static void checkBomCoverage(List<ModuleFacts> descriptors, Map<String, BomConstraint> gavs) {
     for (var facts : descriptors) {
       for (var required : facts.requires()) {
-        if (!gavs.containsKey(required)) {
+        if (!gavs.containsKey(required) && !isSystemModule(required)) {
           throw new IllegalStateException(
             "module " + required + " is required by " + facts.module() + " but has no BOM constraint"
           );
         }
       }
     }
+  }
+
+  private static boolean isSystemModule(String name) {
+    return ModuleFinder.ofSystem().find(name).isPresent();
   }
 
   private static List<LockedArtifact> closure(JigTool jig, List<Path> modulePath) {

@@ -43,6 +43,17 @@ class LockGeneratorTest {
   }
 
   @Test
+  void coverageCheckExemptsJdkSystemModules() {
+    var facts = List.of(new ModuleFacts("com.example.app", List.of("java.logging", "org.apache.commons.lang3")));
+    var pins = Map.<String, BomConstraint>of(
+      "org.apache.commons.lang3",
+      new BomConstraint("org.apache.commons", "commons-lang3", "3.18.0")
+    );
+
+    assertThatCode(() -> LockGenerator.checkBomCoverage(facts, pins)).doesNotThrowAnyException();
+  }
+
+  @Test
   void sha256DigestsAFileToLowercaseHex() throws Exception {
     var file = this.tempDir.resolve("artifact.jar");
     Files.writeString(file, "abc");

@@ -49,13 +49,77 @@ class MainTest {
   }
 
   @Test
-  void runReturnsNotImplementedForBuild() {
-    assertThat(Main.run(new String[] { "build", this.tempDir.toString() })).isEqualTo(ExitCode.NOT_IMPLEMENTED.value());
+  void runReturnsUsageWhenBuildHasNoProjectRoot() {
+    assertThat(Main.run(new String[] { "build" })).isEqualTo(ExitCode.USAGE.value());
+  }
+
+  @Test
+  void runReturnsErrorWhenBuildHasNoLock() {
+    assertThat(Main.run(new String[] { "build", this.tempDir.toString() })).isEqualTo(ExitCode.ERROR.value());
+  }
+
+  @Test
+  void runBuildsAProjectWhoseDescriptorOnlyRequiresJdkModules() throws IOException {
+    var root = this.tempDir.resolve("jdk-only");
+    writeJdkOnlyProject(root);
+    assertThat(Main.run(new String[] { "lock", root.toString() })).isEqualTo(ExitCode.OK.value());
+
+    var exit = Main.run(new String[] { "build", root.toString() });
+
+    assertThat(exit).isEqualTo(ExitCode.OK.value());
+    assertThat(root.resolve("out/com.example.app/classes/module-info.class")).isRegularFile();
+  }
+
+  @Test
+  void runReturnsErrorWhenBuildFindsNoSrc() throws IOException {
+    var root = this.tempDir.resolve("no-src");
+    Files.createDirectories(root);
+    writeLock(root, "{\"artifacts\":[]}");
+
+    assertThat(Main.run(new String[] { "build", root.toString() })).isEqualTo(ExitCode.ERROR.value());
+  }
+
+  @Test
+  void runReturnsErrorWhenBuildFindsNoModules() throws IOException {
+    var root = this.tempDir.resolve("no-modules");
+    Files.createDirectories(root.resolve("src/empty-dir"));
+    writeLock(root, "{\"artifacts\":[]}");
+
+    assertThat(Main.run(new String[] { "build", root.toString() })).isEqualTo(ExitCode.ERROR.value());
+  }
+
+  @Test
+  void runReturnsErrorWhenTheWorkspaceCompileFails() throws IOException {
+    var root = this.tempDir.resolve("broken");
+    Files.createDirectories(root.resolve("src/com.example.broken/main/java"));
+    Files.writeString(root.resolve("src/com.example.broken/main/java/module-info.java"), "module broken {");
+    writeLock(root, "{\"artifacts\":[]}");
+
+    assertThat(Main.run(new String[] { "build", root.toString() })).isEqualTo(ExitCode.ERROR.value());
+  }
+
+  @Test
+  void runReturnsErrorWhenAPinnedFileIsMissing() throws IOException {
+    var root = this.tempDir.resolve("cold-cache");
+    Files.createDirectories(root);
+    writeLock(
+      root,
+      """
+      {"artifacts":[{"scope":"product","module":"com.example.gone","group":"com.example","artifact":"gone",\
+      "version":"1.0.0","sha256":"%s","keyId":"","advisory":"OK"}]}
+      """.formatted("0".repeat(64))
+    );
+
+    assertThat(Main.run(new String[] { "build", root.toString() })).isEqualTo(ExitCode.ERROR.value());
   }
 
   @Test
   void runReturnsNotImplementedForTest() {
     assertThat(Main.run(new String[] { "test", this.tempDir.toString() })).isEqualTo(ExitCode.NOT_IMPLEMENTED.value());
+  }
+
+  private static void writeLock(Path root, String json) throws IOException {
+    Files.writeString(root.resolve("kalyx.lock"), json);
   }
 
   private static void writeJdkOnlyProject(Path root) throws IOException {

@@ -26,7 +26,8 @@ public final class Main {
     }
     return switch (args[0]) {
       case "lock" -> args.length < 2 ? usage() : LockCommand.run(args);
-      case "build", "test" -> notImplemented(args[0]);
+      case "build" -> args.length < 2 ? usage() : BuildCommand.run(args);
+      case "test" -> notImplemented(args[0]);
       default -> usage();
     };
   }

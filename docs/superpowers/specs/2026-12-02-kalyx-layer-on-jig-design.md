@@ -46,8 +46,9 @@ the lock, is the product.
 - `module-info.java` is the only project descriptor. No versions in
   comments.
 - Renovate stays the update engine. It bumps a `pom.xml` BOM.
-- Node-style tool pinning: config names the exact `klx` version; a
-  shim downloads those jars and runs them. No per-repo wrapper files.
+- Node-style tool pinning: config names the exact engine version; the
+  `run` shim downloads those jars and runs them. No per-repo wrapper
+  files.
 - `kalyx.lock` is immutable, committed, and the only input builds read.
 - Supply chain: hashes, PGP, advisories, malware block (specs 06, 08).
 - Every seam is a Java argfile. No fork of jig.
@@ -66,7 +67,8 @@ the lock, is the product.
   format becomes an export, if ever needed.
 - Test dependencies in the production descriptor. `requires static`
   unit tests ship the test stack in the published graph. Rejected.
-- Resolution at build time. A build that resolves is not reproducible.
+- Version selection at build time. Pinned downloads are the zero
+  command; a build that picks versions is not reproducible.
 - Tests on the class path. It hides the module graph.
 
 ## Approaches
@@ -118,6 +120,11 @@ jig --add-requires org.junit.platform.console@6.1.3 \
   --resolve-options module-path,add-modules --write-argfile main.args
 ```
 
+A build may download pinned bytes — the zero command, spec 06
+unchanged. It may not select versions; nothing is left to select.
+`run fetch` primes jig's cache for offline work (UC-007), and v1 keeps
+one artifact cache: jig's.
+
 Suites are one mechanism with per-suite patch and reads sets:
 
 ```sh
@@ -145,7 +152,7 @@ Renovate contract:
 
 - Renovate bumps the BOM in a PR.
 - CI regenerates the lock; the PR carries both diffs.
-- Stale locks fail CI (`klx lock --check`). Spec 06's detection moves
+- Stale locks fail CI (`run lock --check`). Spec 06's detection moves
   to CI.
 
 Supply chain: jig ships `module-info.hash`, a committed per-module
@@ -158,12 +165,23 @@ semantics, not its format: its pin records live in module-info
 comments, which the division of truth rejects. The license permits the
 code; a second engine does not.
 
+Enforcement runs where bytes first enter: lock regeneration in CI and
+`run fetch`. Every build re-checks hashes through jig's verify flags.
+Advisories read OSV at update time; the malware blocklist is repository
+governance (spec 08) and ships after v1.
+
 Launcher: `kalyx.yaml` pins the engine — `packageManager: klx@0.1.0` —
-Node's model. A global `klx` shim reads the pin, fetches the engine's
+Node's model. A global `run` shim reads the pin, fetches the engine's
 jars from Central, verifies them under the lock's rules, and delegates.
-One mechanism pins every tool: the engine, jig, and `klx tool`
-artifacts. The shim cannot pin itself; Jenesis's launcher floor — it
-refuses engine versions known unsafe — is the steal for that.
+One mechanism pins every tool: the engine, jig, and ad-hoc artifacts.
+The shim cannot pin itself; Jenesis's launcher floor — it refuses
+engine versions known unsafe — is the steal for that.
+
+CLI: the binary is `run`; Jenesis names its entry `Make`. Scripts run
+bare, the npm shape — `run lint`. Bare `run` executes the entry point
+from config, and an ad-hoc GAV rides the same form — `run
+com.pinterest.ktlint:ktlint-cli:1.2.0` — coordinates are unmistakable
+syntax. Reserved words still error (spec 11).
 
 ## User decisions
 
@@ -174,6 +192,12 @@ refuses engine versions known unsafe — is the steal for that.
 - The BOM is a `pom.xml` Renovate already pushes. (2026-12-02)
 - The engine version is pinned in config; a shim fetches the right
   jars. (2026-12-02)
+- The CLI binary is `run`, Jenesis's `Make` precedent; scripts execute
+  bare. Hedged — retriable before first release. (2026-12-02)
+- `module/config` and `elaboration-milestones.md` are deleted, not
+  adapted; superseded code does not seed the restart. (2026-12-02)
+- This repo stays Maven-built through construction; dogfooding — the
+  migration to Kalyx-on-jig — is a Transition milestone. (2026-12-02)
 
 ## Calls
 
@@ -189,11 +213,20 @@ Correct any of these:
   tags export, if interop ever matters.
 - ja interop (comment versions, Javadoc tags) is an unbuilt export.
   Deferred until someone needs it.
+- The BOM is the root `pom.xml`: `packaging pom`, `dependencyManagement`
+  only, repo-local in v1. During construction this repo's Maven parent
+  plays the role.
+- Packaging splits: jig assembles jars, JMODs, and runtime images;
+  Kalyx builds containers — spec 02's sweet spot. `run jar` and `run
+assemble` ride jig.
+- Phasing: the spike; suites and lock; the Renovate–CI loop; containers;
+  advisories on OSV; self-hosting in Transition. Spec rewrites land with
+  each phase, so the corpus never describes a dead design.
 - Spec disposition: 01 rewrites around the layer split; 04, 06, 08, 09,
   13 survive; 02, 05 shrink to `src/<module>` layout conventions; 03,
   07, 14 shrink to policy, lock semantics, and scopes; 10, 11, 12
-  narrow — jig owns resolution, compile, and publish; suites and
-  packaging stay ours.
+  narrow — jig owns resolution, compile, publish, and assembly; suites
+  and containers stay ours; 11 rewrites around the `run` binary.
 
 ## Left to the builder
 
@@ -203,5 +236,5 @@ Correct any of these:
 - Lock format v1: JSON; module, GAV, version, sha256, key ID, advisory
   state.
 - Suite schema: name, patch set, reads set, tool module.
-- CI wiring: lock regeneration on Renovate PRs; `klx lock --check`.
+- CI wiring: lock regeneration on Renovate PRs; `run lock --check`.
 - Renovate `packageRules` for the BOM.

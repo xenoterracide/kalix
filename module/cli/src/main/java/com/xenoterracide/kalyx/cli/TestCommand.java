@@ -87,11 +87,15 @@ public final class TestCommand {
    * @param forkTimeout the bound on each suite fork's lifetime, must be positive
    * @return the exit status: {@link ExitCode#OK} when every suite ran green, or
    *         {@link ExitCode#ERROR} after one printed line when the project cannot be tested
+   * @throws IllegalArgumentException when the bound is zero or negative
    */
   // catching any runtime failure is the CLI boundary's job: one printed line per error
   @SuppressWarnings("checkstyle:illegalcatch")
   static int run(String[] args, Duration forkTimeout) {
     Objects.requireNonNull(forkTimeout, "forkTimeout");
+    if (forkTimeout.isZero() || forkTimeout.isNegative()) {
+      throw new IllegalArgumentException("forkTimeout must be positive: " + forkTimeout);
+    }
     try {
       var root = Path.of(args[1]).toAbsolutePath().normalize();
       var lock = ArtifactVerifier.readLock(root.resolve(LOCK_FILE));

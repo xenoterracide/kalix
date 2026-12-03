@@ -57,7 +57,8 @@ the lock, is the product.
 
 - No new resolver. jig resolves; Kalyx pins.
 - No formatter, symbol search, or doc server. `jfmt`, `jist`, and
-  `jdocserver` exist.
+  `jdocserver` exist. They run as ordinary tools, with their own BOMs —
+  no first-party special case.
 - No Gradle-style source sets. A suite is a patch set and a reads set.
 - No new repository protocol. Publishing rides jig's Maven commands.
 

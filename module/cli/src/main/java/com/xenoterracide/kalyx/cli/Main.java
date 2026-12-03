@@ -27,7 +27,7 @@ public final class Main {
     return switch (args[0]) {
       case "lock" -> args.length < 2 ? usage() : LockCommand.run(args);
       case "build" -> args.length < 2 ? usage() : BuildCommand.run(args);
-      case "test" -> notImplemented(args[0]);
+      case "test" -> args.length < 2 ? usage() : TestCommand.run(args);
       default -> usage();
     };
   }
@@ -48,10 +48,5 @@ public final class Main {
   private static int usage() {
     System.err.println(USAGE);
     return ExitCode.USAGE.value();
-  }
-
-  private static int notImplemented(String verb) {
-    System.err.println(verb + ": not implemented");
-    return ExitCode.NOT_IMPLEMENTED.value();
   }
 }

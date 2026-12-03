@@ -73,14 +73,15 @@ public final class BuildCommand {
   }
 
   /**
-   * Resolves the lock's closure into the argfile jig writes.
+   * Resolves the lock's closure into the argfile jig writes — the seam the build and test verbs
+   * share.
    *
    * @param lock the project's lock
    * @return the argfile jig wrote, carrying the closure's module path and root modules
    * @throws IllegalStateException when jig's resolve exits nonzero, with its output
    * @throws UncheckedIOException when the argfile cannot be created
    */
-  private static Path resolve(KalyxLock lock) {
+  static Path resolve(KalyxLock lock) {
     var args = new ArrayList<String>();
     for (var pin : lock.artifacts()) {
       args.add("--add-requires");

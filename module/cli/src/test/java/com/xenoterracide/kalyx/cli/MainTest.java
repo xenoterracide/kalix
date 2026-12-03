@@ -114,8 +114,81 @@ class MainTest {
   }
 
   @Test
-  void runReturnsNotImplementedForTest() {
-    assertThat(Main.run(new String[] { "test", this.tempDir.toString() })).isEqualTo(ExitCode.NOT_IMPLEMENTED.value());
+  void runReturnsUsageWhenTestHasNoProjectRoot() {
+    assertThat(Main.run(new String[] { "test" })).isEqualTo(ExitCode.USAGE.value());
+  }
+
+  @Test
+  void runReturnsErrorWhenTestHasNoLock() {
+    assertThat(Main.run(new String[] { "test", this.tempDir.toString() })).isEqualTo(ExitCode.ERROR.value());
+  }
+
+  @Test
+  void runReturnsErrorWhenTestRunsBeforeBuild() throws IOException {
+    var root = this.tempDir.resolve("unbuilt");
+    writeJdkOnlyProject(root);
+    assertThat(Main.run(new String[] { "lock", root.toString() })).isEqualTo(ExitCode.OK.value());
+
+    var exit = Main.run(new String[] { "test", root.toString() });
+
+    assertThat(exit).isEqualTo(ExitCode.ERROR.value());
+  }
+
+  @Test
+  void runTestsAProjectWhoseDescriptorOnlyRequiresJdkModules() throws IOException {
+    var root = this.tempDir.resolve("jdk-only");
+    writeJdkOnlyProject(root);
+    assertThat(Main.run(new String[] { "lock", root.toString() })).isEqualTo(ExitCode.OK.value());
+    assertThat(Main.run(new String[] { "build", root.toString() })).isEqualTo(ExitCode.OK.value());
+
+    var exit = Main.run(new String[] { "test", root.toString() });
+
+    assertThat(exit).isEqualTo(ExitCode.OK.value());
+  }
+
+  @Test
+  void runReturnsErrorWhenTestFindsNoSrc() throws IOException {
+    var root = this.tempDir.resolve("no-src");
+    Files.createDirectories(root);
+    writeLock(root, "{\"artifacts\":[]}");
+
+    assertThat(Main.run(new String[] { "test", root.toString() })).isEqualTo(ExitCode.ERROR.value());
+  }
+
+  @Test
+  void runReturnsErrorWhenTestFindsNoModules() throws IOException {
+    var root = this.tempDir.resolve("no-modules");
+    Files.createDirectories(root.resolve("src/empty-dir"));
+    writeLock(root, "{\"artifacts\":[]}");
+
+    assertThat(Main.run(new String[] { "test", root.toString() })).isEqualTo(ExitCode.ERROR.value());
+  }
+
+  @Test
+  void runReturnsErrorWhenTheLockPinsNoFrameworkForASuite() throws IOException {
+    var root = this.tempDir.resolve("framework-less");
+    writeJdkOnlyProject(root);
+    var testDir = root.resolve("src/com.example.app/test/java/com/example/app");
+    Files.createDirectories(testDir);
+    Files.writeString(
+      testDir.resolve("AppWhiteboxTest.java"),
+      """
+      package com.example.app;
+
+      import org.junit.jupiter.api.Test;
+
+      class AppWhiteboxTest {
+        @Test
+        void noop() {}
+      }
+      """
+    );
+    assertThat(Main.run(new String[] { "lock", root.toString() })).isEqualTo(ExitCode.OK.value());
+    assertThat(Main.run(new String[] { "build", root.toString() })).isEqualTo(ExitCode.OK.value());
+
+    var exit = Main.run(new String[] { "test", root.toString() });
+
+    assertThat(exit).isEqualTo(ExitCode.ERROR.value());
   }
 
   private static void writeLock(Path root, String json) throws IOException {

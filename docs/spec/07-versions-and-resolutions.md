@@ -1,5 +1,7 @@
 # Versions and Resolution Strategies
 
+> Superseded in part by docs/superpowers/specs/2026-12-02-kalyx-layer-on-jig-design.md; the shrink lands with its phase.
+
 <!--
 SPDX-FileCopyrightText: Copyright © 2026 Caleb Cushing
 

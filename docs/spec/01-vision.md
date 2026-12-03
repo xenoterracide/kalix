@@ -11,218 +11,84 @@ SPDX-License-Identifier: CC-BY-NC-SA-4.0
 
 ## What is Kalyx?
 
-A build system and dependency manager for the Java ecosystem.
+Kalyx is the layer above Netflix's `jig`, not a fifth build engine. The
+binding record of that restart — intent, rejected approaches, user decisions,
+and the phasing under which the rest of this corpus shrinks — is
+[the layer design](../superpowers/specs/2026-12-02-kalyx-layer-on-jig-design.md).
 
-## Core Principles
+`jig` owns what JPMS tooling now ships, driven from `module-info.java`:
 
-### Does What I Mean (DWIM)
+- resolution against Maven repositories
+- compilation
+- assembly: jars, JMODs, runtime images
+- publishing, riding `jig`'s Maven commands
 
-Simple things should be simple. No ceremony for common tasks.
+Kalyx owns what no JPMS tool ships:
 
-```bash
-# Run a tool on one file
-klx tool com.puppycrawl.tools:checkstyle:10.12.0 MyFile.java
+- the test suite lifecycle, whitebox first, through `--patch-module`
+- the immutable lock and its supply chain
+- the BOM policy — version constraints in the one file format Renovate
+  already pushes
 
-# Add a dependency
-klx add org.slf4j:slf4j-api:2.0.9
+Every seam between the layers is a Java argfile. If `jig` churns or dies, a
+replacement resolver does not touch suites, lock, or config.
 
-# Build the project
-klx build
-```
+## Division of truth
 
-No `pom.xml`. No `build.gradle`. No plugins to configure for basic tasks.
+| File                  | Owns                                          |
+| --------------------- | --------------------------------------------- |
+| `module-info.java`    | the graph: requires, exports, opens, provides |
+| `.config/klx/pom.xml` | version constraints (`dependencyManagement`)  |
+| `kalyx.lock`          | exact pins, hashes, advisory state            |
 
-### Secure by Default
+No versions live in `module-info.java` comments, and no bespoke YAML holds
+them: the BOM is a `pom.xml` because that is the file Renovate already
+pushes. `kalyx.lock` is immutable, committed, and the only input builds read:
+a build may download pinned bytes, but it never selects versions — nothing is
+left to select.
 
-Security is not opt-in. It's the foundation.
+## What ships
 
-- **Immutable versions** - Once published, never modified
-- **Lock files mandatory** - Reproducible, verifiable builds
-- **Supply chain verification** - SHA + PGP signatures checked
-- **Credential isolation** - Never in environment variables or plaintext files
-- **DNS-verified publishing** - Domain ownership proven via TXT records
+The engine is the `run` binary with three verbs ([spec 11](11-cli-design.md));
+exit codes are fixed: 0 ok, 1 error, 2 usage, 3 reserved.
 
-```yaml
-# Credentials in keychain, not gradle.properties
-credentials:
-  supplier: keychain
-```
+- `run lock` reads the workspace descriptors and the BOM, maps each pinned GAV
+  to its module, walks the real compile-time closure through `jig`, and writes
+  `kalyx.lock`: scope, module, GAV, version, sha256, `keyId` (empty when
+  unsigned), advisory state. Each closure jar's true coordinates come from its
+  cache `<origin>` purl. A descriptor requiring a module the BOM does not
+  cover fails the verb naming the module; JDK system modules are exempt — the
+  lock pins externals only.
+- `run build` is zero-trust: it re-digests every pinned file before anything
+  runs — a mismatch fails the verb naming the artifact — resolves argfiles
+  from pins only, and compiles each module by direct source listing into
+  `out/<module>/classes`.
+- `run test` patch-compiles the whitebox suite in-process, then forks JUnit's
+  console launcher in its own JVM with `--patch-module`, `--add-reads`, and
+  `--add-opens`. The production descriptor never mentions a test framework,
+  and the fork's command carries no engine code.
 
-### CI and Version Control Optimized
+`jig` itself is never a compile-time dependency of the engine: it runs
+in-process through its public ToolProvider over a private module layer.
 
-Built for how we work in 2026.
+## What survives
 
-- **Ephemeral CI** - No `clean` needed, fresh containers
-- **Reproducible builds** - Same commit = same bits
-- **Git-native** - Timestamps from commits, versions from tags
-- **Layered config** - Share team/company standards via git submodules
-- **Zero-config subprojects** - Just create a directory
-- **Git hooks that don't suck** - Fast native binary, `klx tool` for one-liners
-- **Cache-friendly** - Unlike `npm ci`, we don't spoil caches
+- **JPMS-native.** The module graph is the project; tests run on the module
+  path, never the class path.
+- **Secure by default.** Every pin carries a sha256, and every build
+  re-digests before anything compiles.
+- **Reproducible.** Builds resolve nothing, so they cannot resolve
+  differently: same commit, same lock, same bits.
+- **Whitebox first.** Same-package tests against package-private code, on the
+  real module graph.
 
-```yaml
-# .config/kalyx/10-company.yaml - shared via git submodule
-project:
-  group: com.mycompany
+## Later plans — never read as present
 
-repositories:
-  - https://nexus.mycompany.com/
-```
-
-#### Git Hooks Done Right
-
-Compare:
-
-```bash
-#!/bin/sh
-# .git/hooks/pre-commit with Gradle - AWFUL
-./gradlew ktlintCheck --daemon  # Slow, wrapper hell, Windows vs Unix
-```
-
-```bash
-#!/bin/sh
-# .git/hooks/pre-commit with Kalyx - SIMPLE
-klx tool com.pinterest.ktlint:ktlint-cli:1.2.0 --git-pre-commit-hook
-```
-
-**Why it's better:**
-
-- `klx` uses **Project Leyden** for fast startup (AOT-optimized JVM, not native binary)
-- **Lazy loading** - only load plugins/classes needed for the current command
-- No wrapper scripts (`./gradlew` vs `gradlew.bat` vs `mvnw`)
-- `klx tool` downloads and caches automatically
-- Works identically on every developer's machine
-
-#### No npm ci Cache Spoiling
-
-`npm ci` deletes `node_modules` and reinstalls everything. This is slow and wasteful.
-
-Kalyx:
-
-- Lock file guarantees reproducibility
-- Cache is never invalidated unless dependencies actually change
-- Incremental downloads (only changed artifacts)
-- No "clean install" anti-pattern needed
-
-## Technology Choices
-
-### Project Leyden + jlink (Not GraalVM Native)
-
-Kalyx targets **Project Leyden** for fast startup, not GraalVM native image:
-
-- **Keep the JVM** - JIT optimization, full tooling, debugging, profiling
-- **AOT caching** - Pre-initialized, pre-resolved classes for fast startup
-- **No native limitations** - Full reflection, JNI, dynamic classloading work normally
-
-### jlink Custom Runtime
-
-Because Kalyx is **full JPMS**, we can use `jlink` to create minimal runtime images:
-
-```bash
-# Custom runtime with only needed modules
-jlink --module-path kalyx.jar:$JAVA_HOME/jmods \
-      --add-modules io.kalyx.cli,io.kalyx.resolution \
-      --output klx-runtime
-```
-
-Result:
-
-- Smaller distribution (~50MB vs ~200MB full JDK)
-- Faster startup (fewer modules to initialize)
-- Still a real JVM with full capabilities
-
-### Leyden Workflow-Specific Optimizations
-
-Leyden AOT caching can be specialized per workflow:
-
-```bash
-# AOT-optimized for testing (no checkstyle, no publishing code loaded)
-klx test
-# Uses: ~/.kalyx/leyden/klx-test.cds
-
-# AOT-optimized for tool execution (no compilation infrastructure)
-klx tool com.pinterest.ktlint:ktlint-cli:1.2.0
-# Uses: ~/.kalyx/leyden/klx-tool.cds
-```
-
-Each command gets its own **AOT cache profile** with only the classes needed for that workflow. No wasted time loading checkstyle code when running tests.
-
-### No Classpath Hell
-
-Gradle and Maven dump all plugins and dependencies onto one giant classpath. Kalyx uses JPMS modules:
-
-```groovy
-// Gradle - everything on classpath, conflicts everywhere
-buildscript { dependencies { classpath 'plugin-a:1.0' } }  // Uses guava 28
-plugins { id 'plugin-b' version '2.0' }                   // Uses guava 30
-// Conflict! Which guava wins?
-```
-
-```yaml
-# Kalyx - isolated modules
-plugins:
-  - io.kalyx.java:2.0.0 # module io.kalyx.java, uses guava 28 internally
-  - io.kalyx.checkstyle:2.0.0 # module io.kalyx.checkstyle, uses guava 30 internally
-# No conflict - each plugin has its own module layer
-```
-
-**Potential: JPMS-Required Ecosystem**
-
-Kalyx plugins may be required to be JPMS-compatible:
-
-| Requirement                  | Meaning                        |
-| ---------------------------- | ------------------------------ |
-| All plugins are JPMS modules | `module-info.java` required    |
-| Strong encapsulation         | Internal packages truly hidden |
-| Explicit dependencies        | No accidental transitive deps  |
-| Module layers per plugin     | True isolation between plugins |
-
-This prevents the "plugin pulled in Guava 28 breaking my Guava 30" nightmare that plagues Gradle.
-
-### Lazy Loading
-
-Kalyx only loads what it needs:
-
-```bash
-# Only loads the tool resolution plugin
-klx tool com.example:tool:1.0.0
-
-# Doesn't load Maven publishing, container plugins, etc.
-```
-
-```bash
-# Only loads compilation and testing infrastructure
-klx test
-
-# Doesn't load publishing, security scanning, etc.
-```
-
-Gradle loads the entire build script and all plugins on every invocation. Kalyx defers loading until actually required.
-
-## Configuration Format
-
-Kalyx uses YAML for project configuration (supports anchors for DRY configs):
-
-```yaml
-# kalyx.yaml
-project:
-  name: my-app
-  version: 1.0.0
-
-dependencies:
-  compile:
-    - org.slf4j:slf4j-api:2.0.9
-```
-
-## Command Line Interface
-
-The command-line tool is `klx`:
-
-```bash
-klx build
-klx test
-klx run
-```
+`run fetch` (offline cache priming), `run lock --check` with the
+Renovate–CI loop, blackbox and integration suites, the launcher shim and the
+`packageManager` pin, containers, advisories on OSV, PGP enforcement,
+self-hosting. Each lands with its phase; until then no spec may state it as
+shipped.
 
 ## License
 

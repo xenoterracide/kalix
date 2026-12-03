@@ -40,9 +40,9 @@ Transition::
 
 | Deliverable | Status | Notes |
 |-------------|--------|-------|
-| Vision document | ✅ | spec/01-vision.md |
+| Vision document | ✅ | docs/spec/01-vision.md |
 | Use cases (8) | ✅ | docs/use-cases/ |
-| Architecture overview | ✅ | spec/10-plugin-architecture.md |
+| Architecture overview | ✅ | docs/spec/10-plugin-architecture.md |
 | **Assumptions identified** | 🚧 | This section |
 | **Elaboration scope defined** | 🚧 | Vertical slice criteria |
 | Feasibility spikes | ⬜ | Not started |

@@ -46,6 +46,8 @@ the lock, is the product.
 - `module-info.java` is the only project descriptor. No versions in
   comments.
 - Renovate stays the update engine. It bumps a `pom.xml` BOM.
+- Node-style tool pinning: config names the exact `klx` version; a
+  shim downloads those jars and runs them. No per-repo wrapper files.
 - `kalyx.lock` is immutable, committed, and the only input builds read.
 - Supply chain: hashes, PGP, advisories, malware block (specs 06, 08).
 - Every seam is a Java argfile. No fork of jig.
@@ -156,6 +158,13 @@ semantics, not its format: its pin records live in module-info
 comments, which the division of truth rejects. The license permits the
 code; a second engine does not.
 
+Launcher: `kalyx.yaml` pins the engine — `packageManager: klx@0.1.0` —
+Node's model. A global `klx` shim reads the pin, fetches the engine's
+jars from Central, verifies them under the lock's rules, and delegates.
+One mechanism pins every tool: the engine, jig, and `klx tool`
+artifacts. The shim cannot pin itself; Jenesis's launcher floor — it
+refuses engine versions known unsafe — is the steal for that.
+
 ## User decisions
 
 - Whitebox is a must. (2026-12-02)
@@ -163,6 +172,8 @@ code; a second engine does not.
   `requires static` unit tests rejected. (2026-12-02)
 - Versions come from a kept BOM, not module-info comments. (2026-12-02)
 - The BOM is a `pom.xml` Renovate already pushes. (2026-12-02)
+- The engine version is pinned in config; a shim fetches the right
+  jars. (2026-12-02)
 
 ## Calls
 

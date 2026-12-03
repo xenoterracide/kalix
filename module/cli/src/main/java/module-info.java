@@ -1,0 +1,11 @@
+// SPDX-FileCopyrightText: Copyright © 2026 Caleb Cushing
+//
+// SPDX-License-Identifier: PolyForm-Small-Business-1.0.0 OR PolyForm-Noncommercial-1.0.0
+
+/**
+ * Kalyx CLI module: the run binary.
+ */
+module com.xenoterracide.kalyx.cli {
+  requires static org.jspecify;
+  requires com.xenoterracide.kalyx.lock;
+}

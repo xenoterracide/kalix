@@ -18,6 +18,7 @@ SPDX-License-Identifier: CC0-1.0
   <description>Kalyx</description>
   <modules>
     <module>module/lock</module>
+    <module>module/cli</module>
   </modules>
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>

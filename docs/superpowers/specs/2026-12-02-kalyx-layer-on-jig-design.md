@@ -45,7 +45,7 @@ the lock, is the product.
   the module path, via `--patch-module`.
 - `module-info.java` is the only project descriptor. No versions in
   comments.
-- Renovate stays the update engine. It bumps a `pom.xml` BOM.
+- Renovate stays the update engine. It bumps `.config/klx/` BOMs.
 - Node-style tool pinning: config names the exact engine version; the
   `run` shim downloads those jars and runs them. No per-repo wrapper
   files.
@@ -93,7 +93,7 @@ the lock, is the product.
 - JEP 261: `--patch-module` cannot replace `module-info.class`; a patch
   adds code only. `--add-reads` supplies the rest.
 - Renovate reads `pom.xml` `dependencyManagement`; it does not read
-  bespoke YAML.
+  bespoke YAML. `fileMatch` reaches `.config/klx/*.pom.xml`.
 
 ## Design
 
@@ -198,6 +198,8 @@ syntax. Reserved words still error (spec 11).
   adapted; superseded code does not seed the restart. (2026-12-02)
 - This repo stays Maven-built through construction; dogfooding — the
   migration to Kalyx-on-jig — is a Transition milestone. (2026-12-02)
+- Tool BOMs live under `.config/klx/` with the product BOM — never the
+  root. (2026-12-02)
 
 ## Calls
 
@@ -213,9 +215,14 @@ Correct any of these:
   tags export, if interop ever matters.
 - ja interop (comment versions, Javadoc tags) is an unbuilt export.
   Deferred until someone needs it.
-- The BOM is the root `pom.xml`: `packaging pom`, `dependencyManagement`
-  only, repo-local in v1. During construction this repo's Maven parent
-  plays the role.
+- BOMs live under `.config/klx/`, each `packaging pom`,
+  `dependencyManagement` only, repo-local in v1: `pom.xml` for the
+  product and its suites, `<tool>.pom.xml` per tool —
+  `checkstyle.pom.xml`. A tool resolves against its own BOM, in its own
+  process, so tool constraints never fight product constraints. No
+  `pom.xml` sits at the root; a Kalyx project is not a Maven project.
+  During construction this repo's Maven parent plays the product BOM's
+  role.
 - Packaging splits: jig assembles jars, JMODs, and runtime images;
   Kalyx builds containers — spec 02's sweet spot. `run jar` and `run
 assemble` ride jig.
@@ -233,8 +240,9 @@ assemble` ride jig.
 - Spike, throwaway: prove the recipe on a two-module project —
   lock-fed `--add-requires`, whitebox patch compile, console launcher
   run.
-- Lock format v1: JSON; module, GAV, version, sha256, key ID, advisory
-  state.
+- Lock format v1: JSON; scope, module, GAV, version, sha256, key ID,
+  advisory state. Closures pin per scope — one GAV can pin differently
+  for a tool and the product.
 - Suite schema: name, patch set, reads set, tool module.
 - CI wiring: lock regeneration on Renovate PRs; `run lock --check`.
-- Renovate `packageRules` for the BOM.
+- Renovate `fileMatch` and `packageRules` for the BOMs.

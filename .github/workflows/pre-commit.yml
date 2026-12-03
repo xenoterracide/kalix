@@ -8,6 +8,6 @@ permissions:
   contents: read
 jobs:
   license:
-    uses: xenoterracide/github/.github/workflows/license.yml@75d7980e5d2cba1e05e66ad418e41d7f3d875c33 # develop
+    uses: xenoterracide/github/.github/workflows/license.yml@8e3b98acc5313c7480324a0ce0968c469c9b87fe # develop
   prettier:
-    uses: xenoterracide/github/.github/workflows/prettier.yml@75d7980e5d2cba1e05e66ad418e41d7f3d875c33 # develop
+    uses: xenoterracide/github/.github/workflows/prettier.yml@8e3b98acc5313c7480324a0ce0968c469c9b87fe # develop

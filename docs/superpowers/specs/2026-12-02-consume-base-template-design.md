@@ -69,13 +69,14 @@ Correct any of these:
   design."
 - The pom renders `kalix-parent` (was `kalyx-parent`). Re-layer after the
   render: `<modules>module/config</modules>`, `kalyx-config` in
-  dependencyManagement, immutables and snakeyaml-engine, and
-  `maven.compiler.release` 25 over the template's 21.
+  dependencyManagement, and `maven.compiler.release` 25 over the template's
+  21. The old pom managed immutables and snakeyaml-engine; no source imports
+  them, so that plumbing drops.
 - Tooling swaps to the template's: Yarn PnP to pnpm. Delete `.pnp.cjs`,
   `.pnp.loader.mjs`, `.yarn/`, `yarn.lock`, `node_modules/`, and
   `.prettierrc.cjs`. Drop the `.share` submodule and `.gitmodules`.
 - Delete the untracked leftovers under `module/resolver/`.
-- Add `.config/agent/project.yaml`, seeded from java-commons: repo `kalix`,
+- `.config/agent/project.yaml` renders from the template: repo `kalix`,
   tracker XTC.
 - `AGENTS.md` re-renders from the template. The current one still describes
   the Yarn and `.share` layout.

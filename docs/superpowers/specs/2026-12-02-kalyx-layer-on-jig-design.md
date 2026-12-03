@@ -149,7 +149,12 @@ Renovate contract:
 Supply chain: jig ships `module-info.hash`, a committed per-module
 sha256 file with `--update-module-hashes` / `--verify-module-hashes`.
 `kalyx.lock` extends that shape to the workspace: versions, hashes, PGP
-key IDs, advisory state, malware block (specs 06, 08).
+key IDs, advisory state, malware block (specs 06, 08). Jenesis already
+pins the whole closure — every jar and every POM hashed, strict mode,
+OpenPGP signatures with key-expiry rules — under Apache-2.0. Take its
+semantics, not its format: its pin records live in module-info
+comments, which the division of truth rejects. The license permits the
+code; a second engine does not.
 
 ## User decisions
 

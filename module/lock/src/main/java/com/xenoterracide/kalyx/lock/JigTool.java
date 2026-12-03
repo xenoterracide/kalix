@@ -105,21 +105,26 @@ public final class JigTool {
    * @param group the Maven group ID
    * @param artifact the Maven artifact ID
    * @param version the artifact version
-   * @return the module name, or empty when jig cannot map the coordinate
+   * @return the module name, or empty when the lookup exits zero but prints nothing
+   * @throws IllegalStateException when the lookup exits nonzero, carrying jig's diagnostics —
+   *         the cache-miss and the unknown coordinate read differently there
    */
   public Optional<String> lookupModule(String group, String artifact, String version) {
     Objects.requireNonNull(group, "group");
     Objects.requireNonNull(artifact, "artifact");
     Objects.requireNonNull(version, "version");
     var out = new StringWriter();
+    var err = new StringWriter();
     var code = this.run(
       new PrintWriter(out),
-      new PrintWriter(new StringWriter()),
+      new PrintWriter(err),
       "--lookup-module",
       "pkg:maven/" + group + "/" + artifact + "@" + version
     );
     if (code != 0) {
-      return Optional.empty();
+      throw new IllegalStateException(
+        "jig could not map " + group + ":" + artifact + ":" + version + " to a module (exit " + code + "):\n" + err
+      );
     }
     var module = out.toString().trim();
     return module.isEmpty() ? Optional.empty() : Optional.of(module);

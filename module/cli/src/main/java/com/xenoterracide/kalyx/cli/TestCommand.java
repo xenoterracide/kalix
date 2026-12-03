@@ -118,11 +118,12 @@ public final class TestCommand {
       for (var dir : workspaceModules(root)) {
         runSuite(root, lock, argfile, dir, forkTimeout);
       }
+    } catch (IOException e) {
+      throw new UncheckedIOException("could not test the workspace of " + root, e);
+    } finally {
       if (argfile != null) {
         delete(argfile);
       }
-    } catch (IOException e) {
-      throw new UncheckedIOException("could not test the workspace of " + root, e);
     }
   }
 
@@ -277,8 +278,11 @@ public final class TestCommand {
     args.add(run.closure().modulePath() + File.pathSeparator + run.built());
     args.add("--patch-module");
     args.add(run.module() + VALUE_SEPARATOR + patchSet);
-    args.add("--add-reads");
-    args.add(run.module() + VALUE_SEPARATOR + String.join(MODULE_SEPARATOR, suite.reads()));
+    if (!suite.reads().isEmpty()) {
+      // an empty reads list would emit a malformed --add-reads flag: javac rejects it
+      args.add("--add-reads");
+      args.add(run.module() + VALUE_SEPARATOR + String.join(MODULE_SEPARATOR, suite.reads()));
+    }
     args.add("-d");
     args.add(run.testClasses().toString());
     sources.forEach(source -> args.add(source.toString()));
@@ -306,8 +310,11 @@ public final class TestCommand {
     args.add(run.closure().addModules() + MODULE_SEPARATOR + run.module());
     args.add("--patch-module");
     args.add(run.module() + VALUE_SEPARATOR + run.testClasses());
-    args.add("--add-reads");
-    args.add(run.module() + VALUE_SEPARATOR + String.join(MODULE_SEPARATOR, suite.reads()));
+    if (!suite.reads().isEmpty()) {
+      // an empty reads list would emit a malformed --add-reads flag: the launcher rejects it
+      args.add("--add-reads");
+      args.add(run.module() + VALUE_SEPARATOR + String.join(MODULE_SEPARATOR, suite.reads()));
+    }
     testPackages(sources, patchSet).forEach(pkg -> {
       args.add("--add-opens");
       args.add(run.module() + "/" + pkg + VALUE_SEPARATOR + OPENS_TARGET);

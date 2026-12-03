@@ -9,10 +9,7 @@ import java.io.UncheckedIOException;
 import java.lang.module.ModuleFinder;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -140,7 +137,7 @@ public final class LockGenerator {
           gav.group(),
           gav.artifact(),
           gav.version(),
-          sha256(jar),
+          Digests.sha256(jar),
           "",
           AdvisoryState.OK
         )
@@ -201,31 +198,6 @@ public final class LockGenerator {
 
   private static String namesJar(Path pom, Path jar) {
     return pom + " of jar " + jar;
-  }
-
-  /**
-   * Digests a file to lowercase hex.
-   *
-   * @param file the file to digest
-   * @return the file's SHA-256, 64 lowercase hex characters
-   * @throws UncheckedIOException when the file cannot be read
-   */
-  static String sha256(Path file) {
-    var digest = newDigest();
-    try (var input = Files.newInputStream(file)) {
-      digest.update(input.readAllBytes());
-    } catch (IOException e) {
-      throw new UncheckedIOException("could not digest " + file, e);
-    }
-    return HexFormat.of().formatHex(digest.digest());
-  }
-
-  private static MessageDigest newDigest() {
-    try {
-      return MessageDigest.getInstance("SHA-256");
-    } catch (NoSuchAlgorithmException e) {
-      throw new IllegalStateException("no SHA-256 on this JVM", e);
-    }
   }
 
   private static String gav(BomConstraint constraint) {

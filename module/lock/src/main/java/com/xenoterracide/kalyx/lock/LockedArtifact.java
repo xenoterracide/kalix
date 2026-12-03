@@ -9,7 +9,8 @@ import java.util.Objects;
 /**
  * One pinned artifact in a {@code kalyx.lock}.
  *
- * @param scope the suite scope the pin serves, e.g. {@code compile} or {@code test}
+ * @param scope the suite scope the pin serves: the generator writes {@code product}, the suite
+ *        filters its reads on it
  * @param module the JPMS module name the pin provides
  * @param group the Maven group ID
  * @param artifact the Maven artifact ID
@@ -31,7 +32,8 @@ public record LockedArtifact(
   /**
    * Validates the components.
    *
-   * @param scope the suite scope the pin serves
+   * @param scope the suite scope the pin serves: the generator writes {@code product}, the suite
+   *        filters its reads on it
    * @param module the JPMS module name
    * @param group the Maven group ID
    * @param artifact the Maven artifact ID

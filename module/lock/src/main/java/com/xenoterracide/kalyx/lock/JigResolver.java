@@ -38,16 +38,18 @@ final class JigResolver {
     args.addAll(List.of("--compile-time", "--resolve-options", "module-path,add-modules"));
     try {
       var argfile = Files.createTempFile("kalyx-resolve-", ".args");
-      args.addAll(List.of("--write-argfile", argfile.toString()));
-      var out = new StringWriter();
-      var err = new StringWriter();
-      var code = jig.run(new PrintWriter(out), new PrintWriter(err), args.toArray(String[]::new));
-      if (code != 0) {
-        throw new IllegalStateException("jig resolve failed (exit " + code + "):\n" + out + err);
+      try {
+        args.addAll(List.of("--write-argfile", argfile.toString()));
+        var out = new StringWriter();
+        var err = new StringWriter();
+        var code = jig.run(new PrintWriter(out), new PrintWriter(err), args.toArray(String[]::new));
+        if (code != 0) {
+          throw new IllegalStateException("jig resolve failed (exit " + code + "):\n" + out + err);
+        }
+        return Argfile.parse(argfile);
+      } finally {
+        Files.delete(argfile);
       }
-      var parsed = Argfile.parse(argfile);
-      Files.delete(argfile);
-      return parsed;
     } catch (IOException e) {
       throw new UncheckedIOException("could not resolve the BOM closure", e);
     }

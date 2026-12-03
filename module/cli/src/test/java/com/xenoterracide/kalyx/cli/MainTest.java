@@ -6,12 +6,16 @@ package com.xenoterracide.kalyx.cli;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.xenoterracide.kalyx.lock.AdvisoryState;
+import com.xenoterracide.kalyx.lock.KalyxLock;
+import com.xenoterracide.kalyx.lock.LockedArtifact;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -27,59 +31,59 @@ class MainTest {
 
     var exit = Main.run(new String[] { "lock", root.toString() });
 
-    assertThat(exit).isEqualTo(ExitCode.OK.value());
+    assertThat(exit).isEqualTo(0);
     assertThat(root.resolve("kalyx.lock")).isRegularFile();
   }
 
   @Test
   void runReturnsErrorWhenTheProjectCannotBeLocked() {
-    assertThat(Main.run(new String[] { "lock", this.tempDir.toString() })).isEqualTo(ExitCode.ERROR.value());
+    assertThat(Main.run(new String[] { "lock", this.tempDir.toString() })).isEqualTo(1);
   }
 
   @Test
   void runReturnsUsageWhenNoVerbIsGiven() {
-    assertThat(Main.run(new String[] {})).isEqualTo(ExitCode.USAGE.value());
+    assertThat(Main.run(new String[] {})).isEqualTo(2);
   }
 
   @Test
   void runReturnsUsageForAnUnknownVerb() {
-    assertThat(Main.run(new String[] { "frobnicate", this.tempDir.toString() })).isEqualTo(ExitCode.USAGE.value());
+    assertThat(Main.run(new String[] { "frobnicate", this.tempDir.toString() })).isEqualTo(2);
   }
 
   @Test
   void runReturnsUsageWhenLockHasNoProjectRoot() {
-    assertThat(Main.run(new String[] { "lock" })).isEqualTo(ExitCode.USAGE.value());
+    assertThat(Main.run(new String[] { "lock" })).isEqualTo(2);
   }
 
   @Test
   void runReturnsUsageWhenLockHasExtraArguments() {
-    assertThat(Main.run(new String[] { "lock", this.tempDir.toString(), "--flag" })).isEqualTo(ExitCode.USAGE.value());
+    assertThat(Main.run(new String[] { "lock", this.tempDir.toString(), "--flag" })).isEqualTo(2);
   }
 
   @Test
   void runReturnsUsageWhenBuildHasNoProjectRoot() {
-    assertThat(Main.run(new String[] { "build" })).isEqualTo(ExitCode.USAGE.value());
+    assertThat(Main.run(new String[] { "build" })).isEqualTo(2);
   }
 
   @Test
   void runReturnsUsageWhenBuildHasExtraArguments() {
-    assertThat(Main.run(new String[] { "build", this.tempDir.toString(), "extra" })).isEqualTo(ExitCode.USAGE.value());
+    assertThat(Main.run(new String[] { "build", this.tempDir.toString(), "extra" })).isEqualTo(2);
   }
 
   @Test
   void runReturnsErrorWhenBuildHasNoLock() {
-    assertThat(Main.run(new String[] { "build", this.tempDir.toString() })).isEqualTo(ExitCode.ERROR.value());
+    assertThat(Main.run(new String[] { "build", this.tempDir.toString() })).isEqualTo(1);
   }
 
   @Test
   void runBuildsAProjectWhoseDescriptorOnlyRequiresJdkModules() throws IOException {
     var root = this.tempDir.resolve("jdk-only");
     writeJdkOnlyProject(root);
-    assertThat(Main.run(new String[] { "lock", root.toString() })).isEqualTo(ExitCode.OK.value());
+    assertThat(Main.run(new String[] { "lock", root.toString() })).isEqualTo(0);
 
     var exit = Main.run(new String[] { "build", root.toString() });
 
-    assertThat(exit).isEqualTo(ExitCode.OK.value());
+    assertThat(exit).isEqualTo(0);
     assertThat(root.resolve("out/com.example.app/classes/module-info.class")).isRegularFile();
   }
 
@@ -87,18 +91,18 @@ class MainTest {
   void runReturnsErrorWhenBuildFindsNoSrc() throws IOException {
     var root = this.tempDir.resolve("no-src");
     Files.createDirectories(root);
-    writeLock(root, "{\"artifacts\":[]}");
+    writeLock(root, new KalyxLock(List.of()));
 
-    assertThat(Main.run(new String[] { "build", root.toString() })).isEqualTo(ExitCode.ERROR.value());
+    assertThat(Main.run(new String[] { "build", root.toString() })).isEqualTo(1);
   }
 
   @Test
   void runReturnsErrorWhenBuildFindsNoModules() throws IOException {
     var root = this.tempDir.resolve("no-modules");
     Files.createDirectories(root.resolve("src/empty-dir"));
-    writeLock(root, "{\"artifacts\":[]}");
+    writeLock(root, new KalyxLock(List.of()));
 
-    assertThat(Main.run(new String[] { "build", root.toString() })).isEqualTo(ExitCode.ERROR.value());
+    assertThat(Main.run(new String[] { "build", root.toString() })).isEqualTo(1);
   }
 
   @Test
@@ -106,71 +110,83 @@ class MainTest {
     var root = this.tempDir.resolve("broken");
     Files.createDirectories(root.resolve("src/com.example.broken/main/java"));
     Files.writeString(root.resolve("src/com.example.broken/main/java/module-info.java"), "module broken {");
-    writeLock(root, "{\"artifacts\":[]}");
+    writeLock(root, new KalyxLock(List.of()));
 
-    assertThat(Main.run(new String[] { "build", root.toString() })).isEqualTo(ExitCode.ERROR.value());
+    assertThat(Main.run(new String[] { "build", root.toString() })).isEqualTo(1);
   }
 
   @Test
   void runReturnsErrorWhenAPinnedFileIsMissing() throws IOException {
     var root = this.tempDir.resolve("cold-cache");
     Files.createDirectories(root);
+    // the lock is written through the model, so this failure is the missing pin, never malformed
+    // JSON
     writeLock(
       root,
-      """
-      {"artifacts":[{"scope":"product","module":"com.example.gone","group":"com.example","artifact":"gone",\
-      "version":"1.0.0","sha256":"%s","keyId":"","advisory":"OK"}]}
-      """.formatted("0".repeat(64))
+      new KalyxLock(
+        List.of(
+          new LockedArtifact(
+            "product",
+            "com.example.gone",
+            "com.example",
+            "gone",
+            "1.0.0",
+            "0".repeat(64),
+            "",
+            AdvisoryState.OK
+          )
+        )
+      )
     );
 
-    assertThat(Main.run(new String[] { "build", root.toString() })).isEqualTo(ExitCode.ERROR.value());
+    assertThat(Main.run(new String[] { "build", root.toString() })).isEqualTo(1);
   }
 
   @Test
   void runReturnsUsageWhenTestHasNoProjectRoot() {
-    assertThat(Main.run(new String[] { "test" })).isEqualTo(ExitCode.USAGE.value());
+    assertThat(Main.run(new String[] { "test" })).isEqualTo(2);
   }
 
   @Test
   void runReturnsUsageWhenTestHasExtraArguments() {
-    assertThat(Main.run(new String[] { "test", this.tempDir.toString(), "extra" })).isEqualTo(ExitCode.USAGE.value());
+    assertThat(Main.run(new String[] { "test", this.tempDir.toString(), "extra" })).isEqualTo(2);
   }
 
   @Test
   void runReturnsErrorWhenTestHasNoLock() {
-    assertThat(Main.run(new String[] { "test", this.tempDir.toString() })).isEqualTo(ExitCode.ERROR.value());
+    assertThat(Main.run(new String[] { "test", this.tempDir.toString() })).isEqualTo(1);
   }
 
   @Test
   void runReturnsErrorWhenTestRunsBeforeBuild() throws IOException {
     var root = this.tempDir.resolve("unbuilt");
     writeJdkOnlyProject(root);
-    assertThat(Main.run(new String[] { "lock", root.toString() })).isEqualTo(ExitCode.OK.value());
+    assertThat(Main.run(new String[] { "lock", root.toString() })).isEqualTo(0);
 
     var exit = Main.run(new String[] { "test", root.toString() });
 
-    assertThat(exit).isEqualTo(ExitCode.ERROR.value());
+    assertThat(exit).isEqualTo(1);
   }
 
   @Test
   void runTestsAProjectWhoseDescriptorOnlyRequiresJdkModules() throws IOException {
     var root = this.tempDir.resolve("jdk-only");
     writeJdkOnlyProject(root);
-    assertThat(Main.run(new String[] { "lock", root.toString() })).isEqualTo(ExitCode.OK.value());
-    assertThat(Main.run(new String[] { "build", root.toString() })).isEqualTo(ExitCode.OK.value());
+    assertThat(Main.run(new String[] { "lock", root.toString() })).isEqualTo(0);
+    assertThat(Main.run(new String[] { "build", root.toString() })).isEqualTo(0);
 
     var exit = Main.run(new String[] { "test", root.toString() });
 
-    assertThat(exit).isEqualTo(ExitCode.OK.value());
+    assertThat(exit).isEqualTo(0);
   }
 
   @Test
   void runReturnsErrorWhenAModulesDirectoryNamesAnotherModule() throws IOException {
     var root = this.tempDir.resolve("renamed");
     writeJdkOnlyProject(root);
-    assertThat(Main.run(new String[] { "lock", root.toString() })).isEqualTo(ExitCode.OK.value());
+    assertThat(Main.run(new String[] { "lock", root.toString() })).isEqualTo(0);
     Files.move(root.resolve("src/com.example.app"), root.resolve("src/renamed"));
-    assertThat(Main.run(new String[] { "build", root.toString() })).isEqualTo(ExitCode.OK.value());
+    assertThat(Main.run(new String[] { "build", root.toString() })).isEqualTo(0);
 
     var err = new ByteArrayOutputStream();
     var original = System.err;
@@ -178,7 +194,7 @@ class MainTest {
     try {
       var exit = Main.run(new String[] { "test", root.toString() });
 
-      assertThat(exit).isEqualTo(ExitCode.ERROR.value());
+      assertThat(exit).isEqualTo(1);
     } finally {
       System.setErr(original);
     }
@@ -190,18 +206,18 @@ class MainTest {
   void runReturnsErrorWhenTestFindsNoSrc() throws IOException {
     var root = this.tempDir.resolve("no-src");
     Files.createDirectories(root);
-    writeLock(root, "{\"artifacts\":[]}");
+    writeLock(root, new KalyxLock(List.of()));
 
-    assertThat(Main.run(new String[] { "test", root.toString() })).isEqualTo(ExitCode.ERROR.value());
+    assertThat(Main.run(new String[] { "test", root.toString() })).isEqualTo(1);
   }
 
   @Test
   void runReturnsErrorWhenTestFindsNoModules() throws IOException {
     var root = this.tempDir.resolve("no-modules");
     Files.createDirectories(root.resolve("src/empty-dir"));
-    writeLock(root, "{\"artifacts\":[]}");
+    writeLock(root, new KalyxLock(List.of()));
 
-    assertThat(Main.run(new String[] { "test", root.toString() })).isEqualTo(ExitCode.ERROR.value());
+    assertThat(Main.run(new String[] { "test", root.toString() })).isEqualTo(1);
   }
 
   @Test
@@ -223,16 +239,16 @@ class MainTest {
       }
       """
     );
-    assertThat(Main.run(new String[] { "lock", root.toString() })).isEqualTo(ExitCode.OK.value());
-    assertThat(Main.run(new String[] { "build", root.toString() })).isEqualTo(ExitCode.OK.value());
+    assertThat(Main.run(new String[] { "lock", root.toString() })).isEqualTo(0);
+    assertThat(Main.run(new String[] { "build", root.toString() })).isEqualTo(0);
 
     var exit = Main.run(new String[] { "test", root.toString() });
 
-    assertThat(exit).isEqualTo(ExitCode.ERROR.value());
+    assertThat(exit).isEqualTo(1);
   }
 
-  private static void writeLock(Path root, String json) throws IOException {
-    Files.writeString(root.resolve("kalyx.lock"), json);
+  private static void writeLock(Path root, KalyxLock lock) {
+    lock.write(root.resolve("kalyx.lock"));
   }
 
   private static void writeJdkOnlyProject(Path root) throws IOException {

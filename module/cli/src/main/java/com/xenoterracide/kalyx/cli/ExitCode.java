@@ -24,7 +24,7 @@ public enum ExitCode {
   USAGE(2),
 
   /**
-   * The verb is not implemented yet.
+   * Reserved for future verbs: no shipped verb exits with it.
    */
   NOT_IMPLEMENTED(3);
 

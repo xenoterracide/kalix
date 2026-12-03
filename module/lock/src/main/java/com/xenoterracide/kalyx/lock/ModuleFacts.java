@@ -24,6 +24,8 @@ public record ModuleFacts(String module, List<String> requires) {
     Objects.requireNonNull(module, "module");
     Objects.requireNonNull(requires, "requires");
     this.module = module;
+    // List.copyOf is not redundant: SpotBugs cannot prove Stream.toList() unmodifiable, and the
+    // filter has no exclusion for this class — every sibling field copy uses List.copyOf
     this.requires = List.copyOf(
       requires
         .stream()

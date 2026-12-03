@@ -65,13 +65,15 @@ public final class DescriptorReader {
     try {
       var sources = findDescriptorFiles(projectRoot);
       var workspace = Files.createTempDirectory("kalyx-descriptors-");
-      var output = workspace.resolve(OUTPUT_DIR);
-      Files.createDirectories(output);
-      var stubs = writeStubs(unobservableRequires(scanAll(sources), bomJars), workspace.resolve("stubs"));
-      compileDescriptors(projectRoot, sources, externalModules(bomJars, stubs), output);
-      var facts = readFacts(output);
-      deleteRecursively(workspace);
-      return facts;
+      try {
+        var output = workspace.resolve(OUTPUT_DIR);
+        Files.createDirectories(output);
+        var stubs = writeStubs(unobservableRequires(scanAll(sources), bomJars), workspace.resolve("stubs"));
+        compileDescriptors(projectRoot, sources, externalModules(bomJars, stubs), output);
+        return readFacts(output);
+      } finally {
+        deleteRecursively(workspace);
+      }
     } catch (IOException e) {
       throw new UncheckedIOException("could not read the descriptors of " + projectRoot, e);
     }

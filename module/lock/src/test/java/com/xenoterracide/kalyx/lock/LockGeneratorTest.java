@@ -54,23 +54,6 @@ class LockGeneratorTest {
   }
 
   @Test
-  void sha256DigestsAFileToLowercaseHex() throws Exception {
-    var file = this.tempDir.resolve("artifact.jar");
-    Files.writeString(file, "abc");
-
-    assertThat(LockGenerator.sha256(file))
-      .isEqualTo("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
-      .matches("[0-9a-f]{64}");
-  }
-
-  @Test
-  void sha256FailsWhenTheFileIsUnreadable() {
-    assertThatThrownBy(() -> LockGenerator.sha256(this.tempDir.resolve("no-such.jar")))
-      .isInstanceOf(UncheckedIOException.class)
-      .hasMessageContaining("no-such.jar");
-  }
-
-  @Test
   void cachedGavReadsTheOriginPurlOfTheSiblingPom() throws Exception {
     var jar = this.tempDir.resolve("org.junit.jupiter-6.1.3.jar");
     Files.writeString(

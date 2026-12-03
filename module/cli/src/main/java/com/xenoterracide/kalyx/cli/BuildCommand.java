@@ -66,9 +66,12 @@ public final class BuildCommand {
       return;
     }
     var argfile = resolve(lock);
-    // the argfile carries the closure's --module-path and --add-modules, the spike's javac shape
-    compile(root, List.of("@" + argfile));
-    delete(argfile);
+    try {
+      // the argfile carries the closure's --module-path and --add-modules, the spike's javac shape
+      compile(root, List.of("@" + argfile));
+    } finally {
+      delete(argfile);
+    }
   }
 
   /**
@@ -87,14 +90,17 @@ public final class BuildCommand {
       args.add(pin.module() + "@" + pin.version());
     }
     args.addAll(List.of("--compile-time", "--resolve-options", "module-path,add-modules"));
+    var jig = JigTool.locate();
     try {
       var argfile = Files.createTempFile("kalyx-build-", ".args");
       args.add("--write-argfile");
       args.add(argfile.toString());
       var out = new StringWriter();
       var err = new StringWriter();
-      var code = JigTool.locate().run(new PrintWriter(out), new PrintWriter(err), args.toArray(String[]::new));
+      var code = jig.run(new PrintWriter(out), new PrintWriter(err), args.toArray(String[]::new));
       if (code != 0) {
+        // the argfile escapes only on success: the caller deletes what it receives
+        delete(argfile);
         throw new IllegalStateException("jig resolve failed (exit " + code + "):\n" + out + err);
       }
       return argfile;

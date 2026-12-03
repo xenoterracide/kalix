@@ -4,16 +4,11 @@
 
 package com.xenoterracide.kalyx.cli;
 
+import com.xenoterracide.kalyx.lock.Digests;
 import com.xenoterracide.kalyx.lock.KalyxLock;
 import com.xenoterracide.kalyx.lock.LockedArtifact;
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
-import java.util.HexFormat;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
@@ -82,7 +77,7 @@ public final class ArtifactVerifier {
     Objects.requireNonNull(lock, "lock");
     Objects.requireNonNull(modulesRoot, "modulesRoot");
     for (var pin : lock.artifacts()) {
-      var actual = sha256(artifactFile(modulesRoot, pin));
+      var actual = Digests.sha256(artifactFile(modulesRoot, pin));
       if (!actual.equals(pin.sha256())) {
         throw new IllegalStateException(
           "sha256 mismatch for " + gav(pin) + ": pinned " + pin.sha256() + ", actual " + actual
@@ -114,24 +109,6 @@ public final class ArtifactVerifier {
 
   private static String gav(LockedArtifact pin) {
     return pin.group() + ":" + pin.artifact() + ":" + pin.version();
-  }
-
-  private static String sha256(Path file) {
-    var digest = newDigest();
-    try (var input = Files.newInputStream(file)) {
-      digest.update(input.readAllBytes());
-    } catch (IOException e) {
-      throw new UncheckedIOException("could not digest " + file, e);
-    }
-    return HexFormat.of().formatHex(digest.digest());
-  }
-
-  private static MessageDigest newDigest() {
-    try {
-      return MessageDigest.getInstance("SHA-256");
-    } catch (NoSuchAlgorithmException e) {
-      throw new IllegalStateException("no SHA-256 on this JVM", e);
-    }
   }
 
   /**

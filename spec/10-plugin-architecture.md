@@ -304,7 +304,7 @@ credentials:
 
 # Better (development)
 credentials:
-  supplier: askpass  # Interactive prompt
+  supplier: askpass # Interactive prompt
 
 # Best (production, enterprise)
 credentials:

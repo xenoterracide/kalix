@@ -1,30 +1,28 @@
 {
-  "name": "kalyx",
-  "packageManager": "yarn@4.14.1",
+  "name": "kalix",
+  "packageManager": "pnpm@12.24.0",
   "private": true,
-  "license": "LicenseRef-AllRightsReserved",
+  "license": "PolyForm-Small-Business-1.0.0 OR PolyForm-Noncommercial-1.0.0",
   "devDependencies": {
     "@prettier/plugin-xml": "^3.4.2",
     "git-conventional-commits": "^2.8.0",
-    "lint-staged": "^16.2.1",
+    "lint-staged": "^17.0.0",
     "prettier": "^3.6.2",
     "prettier-plugin-java": "^2.7.5",
     "prettier-plugin-properties": "^0.3.0",
-    "prettier-plugin-toml": "^2.0.6",
-    "rimraf": "^6.1.2"
+    "prettier-plugin-toml": "^4.0.0"
   },
   "scripts": {
-    "contribute": "uv sync --frozen && git config core.hooksPath .share/git/hooks",
-    "lint": "yarn lint:prettier && yarn lint:reuse",
+    "check": "pnpm lint",
+    "contribute": "sh .config/git/hooks/heal.sh",
     "lint:prettier": "prettier --ignore-unknown --cache --check '**'",
-    "lint:reuse": "yarn reuse lint",
-    "merge:copilot": "cd .share && yarn workspace merge run merge:copilot",
-    "merge:junie": "cd .share && yarn workspace merge run merge:junie",
-    "merge:kimi": "cd .share && yarn workspace merge run merge:kimi",
-    "precontribute": "yarn setup:corepack && yarn setup:yarn",
+    "lint:reuse": "pnpm reuse lint",
+    "lint:shellcheck": "git ls-files -z -- '*.sh' '.envrc' ':(glob)**/git/hooks/*' | xargs -0 shellcheck",
+    "precontribute": "npm run setup:corepack",
     "reuse": "uv run --frozen --group dev reuse",
-    "setup:corepack": "npm install -g corepack && corepack enable",
-    "setup:yarn": "yarn install --immutable && cd .share && yarn install --immutable",
-    "test": "yarn workspaces foreach --all run test"
+    "setup:corepack": "npm install --global corepack && mkdir -p ~/.local/bin && corepack enable --install-directory ~/.local/bin",
+    "lint:maven": "./mvnw -B -q --no-transfer-progress package -DskipTests checkstyle:check@checkstyle-main checkstyle:check@checkstyle-test checkstyle:check@checkstyle-test-whitebox checkstyle:check@checkstyle-testFixtures checkstyle:check@checkstyle-testIntegration spotbugs:check@spotbugs-check",
+    "lint": "pnpm lint:prettier && pnpm lint:shellcheck && pnpm lint:maven && pnpm lint:reuse",
+    "verify": "pnpm lint && ./mvnw -q verify"
   }
 }

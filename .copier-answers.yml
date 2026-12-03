@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: Copyright © 2026 Caleb Cushing
+#
+# SPDX-License-Identifier: MIT
+
+# Managed by copier; do not edit. `uvx copier update --trust` refreshes.
+_commit: v26.12.0
+_src_path: https://github.com/xenoterracide/base-template.git
+docs_license: CC-BY-NC-SA-4.0
+include_skeleton: false
+java_group_id: com.xenoterracide
+java_module: config
+java_package: com.xenoterracide.config
+java_package_path: com/xenoterracide/config
+java_version: 0.1.0
+license: PolyForm-Small-Business-1.0.0 OR PolyForm-Noncommercial-1.0.0
+npm_scope: ''
+project_kind: cli
+project_name: kalix
+project_purpose: Kalyx is a build system and dependency manager for the Java ecosystem.
+project_title: Kalyx
+project_usage: Kalyx is in development. See spec/ for the design.
+template_type: java
+

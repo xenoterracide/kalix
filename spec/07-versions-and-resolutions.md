@@ -38,7 +38,7 @@ JPMS has **no first-class version support**:
 
 ```java
 module spring.core {
-// No version declared here!
+  // No version declared here!
   requires transitive spring.jcl;
   exports org.springframework.core;
 }

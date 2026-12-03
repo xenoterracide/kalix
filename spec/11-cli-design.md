@@ -450,9 +450,9 @@ This means "run with default arguments". If ktlint defaults to checking all file
 Alternative explicit forms:
 
 ```yaml
-ktlint: ~       # Explicit null
-ktlint: null    # Explicit null
-ktlint: ""      # Empty string
+ktlint: ~ # Explicit null
+ktlint: null # Explicit null
+ktlint: "" # Empty string
 ```
 
 ### Execution Model

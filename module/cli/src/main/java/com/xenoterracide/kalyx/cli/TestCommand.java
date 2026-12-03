@@ -12,9 +12,9 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.io.UncheckedIOException;
 import java.lang.module.ModuleDescriptor;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -59,6 +59,9 @@ public final class TestCommand {
 
   private static final String ADD_MODULES_OPTION = "--add-modules";
 
+  /** how long a suite's fork may run before the parent kills it, absent a seam override. */
+  private static final Duration DEFAULT_FORK_TIMEOUT = Duration.ofMinutes(10);
+
   private TestCommand() {}
 
   /**
@@ -70,18 +73,33 @@ public final class TestCommand {
    * @return the exit status: {@link ExitCode#OK} when every suite ran green, or
    *         {@link ExitCode#ERROR} after one printed line when the project cannot be tested
    */
+  static int run(String[] args) {
+    return run(args, DEFAULT_FORK_TIMEOUT);
+  }
+
+  /**
+   * Tests the project rooted at {@code args[1]} under a bound on each suite fork: a fork that
+   * does not exit within the bound is killed and fails the verb in one line, so untrusted suite
+   * code can never wedge the parent. The bound is a seam the integration tests drive, not a CLI
+   * flag.
+   *
+   * @param args the verb's arguments: {@code args[1]} is the project root
+   * @param forkTimeout the bound on each suite fork's lifetime, must be positive
+   * @return the exit status: {@link ExitCode#OK} when every suite ran green, or
+   *         {@link ExitCode#ERROR} after one printed line when the project cannot be tested
+   */
   // catching any runtime failure is the CLI boundary's job: one printed line per error
   @SuppressWarnings("checkstyle:illegalcatch")
-  static int run(String[] args) {
+  static int run(String[] args, Duration forkTimeout) {
+    Objects.requireNonNull(forkTimeout, "forkTimeout");
     try {
       var root = Path.of(args[1]).toAbsolutePath().normalize();
       var lock = ArtifactVerifier.readLock(root.resolve(LOCK_FILE));
       ArtifactVerifier.verify(lock);
-      test(root, lock);
+      test(root, lock, forkTimeout);
       return ExitCode.OK.value();
     } catch (RuntimeException e) {
-      System.err.println("kalyx: " + e.getMessage());
-      return ExitCode.ERROR.value();
+      return Errors.report(e);
     }
   }
 
@@ -90,14 +108,15 @@ public final class TestCommand {
    *
    * @param root the project root holding {@code src/<module>/{main,test}/java}
    * @param lock the project's verified lock
+   * @param forkTimeout the bound on each suite fork's lifetime
    * @throws IllegalStateException when the workspace declares no modules or the resolve fails
    * @throws UncheckedIOException when the workspace cannot be walked
    */
-  private static void test(Path root, KalyxLock lock) {
+  private static void test(Path root, KalyxLock lock, Duration forkTimeout) {
     var argfile = lock.artifacts().isEmpty() ? null : BuildCommand.resolve(lock);
     try {
       for (var dir : workspaceModules(root)) {
-        runSuite(root, lock, argfile, dir);
+        runSuite(root, lock, argfile, dir, forkTimeout);
       }
       if (argfile != null) {
         delete(argfile);
@@ -115,11 +134,20 @@ public final class TestCommand {
    * @param lock the project's verified lock
    * @param argfile jig's compile-time argfile, or null when the lock pins no artifacts
    * @param dir the module's source directory name under {@code src}
+   * @param forkTimeout the bound on the suite fork's lifetime
    * @throws IOException when the suite's sources cannot be walked
-   * @throws IllegalStateException when the module was never built or pins no framework
+   * @throws IllegalStateException when the module was never built, pins no framework, or its
+   *         directory is not named after the module
    */
-  private static void runSuite(Path root, KalyxLock lock, @Nullable Path argfile, String dir) throws IOException {
+  private static void runSuite(
+    Path root,
+    KalyxLock lock,
+    @Nullable Path argfile,
+    String dir,
+    Duration forkTimeout
+  ) throws IOException {
     var facts = facts(root, dir);
+    requireModuleNameMatchesDirectory(facts, dir);
     var suite = Suite.defaultFor(facts, lock);
     var patchSet = root.resolve(suite.patchSet());
     var sources = testSources(patchSet);
@@ -134,7 +162,19 @@ public final class TestCommand {
     var testClasses = root.resolve(OUT_DIR).resolve(dir).resolve(TEST_CLASSES_DIR);
     var run = new SuiteRun(facts.module(), built, testClasses, argfile, closure(argfile));
     patchCompile(run, patchSet, sources, suite);
-    fork(run, sources, suite, patchSet);
+    fork(run, sources, suite, patchSet, forkTimeout);
+  }
+
+  private static void requireModuleNameMatchesDirectory(ModuleFacts facts, String dir) {
+    if (!facts.module().equals(dir)) {
+      throw new IllegalStateException(
+        "src/" +
+          dir +
+          " declares module " +
+          facts.module() +
+          ": its suite lives at src/<module>/test/java, so the directory must be named after the module"
+      );
+    }
   }
 
   /**
@@ -253,10 +293,11 @@ public final class TestCommand {
    * @param sources the suite's test sources
    * @param suite the suite being run
    * @param patchSet the suite's test source root
+   * @param forkTimeout the bound on the suite fork's lifetime
    * @throws IllegalStateException when the fork exits nonzero, with the launcher's output
    * @throws UncheckedIOException when the JVM cannot be forked or its output cannot be read
    */
-  private static void fork(SuiteRun run, List<Path> sources, Suite suite, Path patchSet) {
+  private static void fork(SuiteRun run, List<Path> sources, Suite suite, Path patchSet, Duration forkTimeout) {
     var args = new ArrayList<String>();
     args.add("@" + run.argfile());
     args.add(MODULE_PATH_OPTION);
@@ -276,7 +317,7 @@ public final class TestCommand {
     args.add("execute");
     args.add("--select-module");
     args.add(run.module());
-    runJava(args);
+    runJava(args, run.module(), forkTimeout);
   }
 
   /**
@@ -310,35 +351,21 @@ public final class TestCommand {
   }
 
   /**
-   * Forks the JVM binary and waits for its exit.
+   * Forks the JVM binary through the bounded fork: the isolation contract — concurrent drain,
+   * timed wait, kill on timeout — is {@link Fork}'s.
    *
    * @param args the launcher arguments after the binary
-   * @throws IllegalStateException when the forked suite exits nonzero, with its output
+   * @param module the suite's module, naming the fork in every error
+   * @param timeout the bound on the fork's lifetime
+   * @throws IllegalStateException when the fork exits nonzero, with its output, or does not
+   *         exit within the timeout, naming the suite and the timeout
    * @throws UncheckedIOException when the JVM cannot be forked or its output cannot be read
    */
-  private static void runJava(List<String> args) {
-    var binary = javaBinary();
+  private static void runJava(List<String> args, String module, Duration timeout) {
     var command = new ArrayList<String>(args.size() + 1);
-    command.add(binary.toString());
+    command.add(javaBinary().toString());
     command.addAll(args);
-    try {
-      var process = new ProcessBuilder(command).redirectErrorStream(true).start();
-      var output = output(process);
-      var exit = process.onExit().join().exitValue();
-      if (exit != 0) {
-        throw new IllegalStateException("suite run failed (exit " + exit + "):\n" + output);
-      }
-    } catch (IOException e) {
-      throw new UncheckedIOException("could not fork " + binary, e);
-    }
-  }
-
-  private static String output(Process process) {
-    try (var input = process.getInputStream()) {
-      return new String(input.readAllBytes(), StandardCharsets.UTF_8);
-    } catch (IOException e) {
-      throw new UncheckedIOException("could not read the suite fork's output", e);
-    }
+    Fork.run(command, module, timeout);
   }
 
   /**

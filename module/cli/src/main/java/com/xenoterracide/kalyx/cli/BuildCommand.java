@@ -56,8 +56,7 @@ public final class BuildCommand {
       build(root, lock);
       return ExitCode.OK.value();
     } catch (RuntimeException e) {
-      System.err.println("kalyx: " + e.getMessage());
-      return ExitCode.ERROR.value();
+      return Errors.report(e);
     }
   }
 

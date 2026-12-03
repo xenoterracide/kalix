@@ -36,8 +36,7 @@ public final class LockCommand {
       lock.write(root.resolve(LOCK_FILE));
       return ExitCode.OK.value();
     } catch (RuntimeException e) {
-      System.err.println("kalyx: " + e.getMessage());
-      return ExitCode.ERROR.value();
+      return Errors.report(e);
     }
   }
 }

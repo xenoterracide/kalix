@@ -17,7 +17,7 @@ public final class Main {
    * Dispatches the verb named by the first argument, and everything a verb prints goes to standard
    * error: the process stays silent on success.
    *
-   * @param args the invocation: the verb, then the verb's own arguments
+   * @param args the invocation: exactly a verb and the project root — anything else is usage
    * @return the exit status the process should exit with
    */
   public static int run(String[] args) {
@@ -25,9 +25,9 @@ public final class Main {
       return usage();
     }
     return switch (args[0]) {
-      case "lock" -> args.length < 2 ? usage() : LockCommand.run(args);
-      case "build" -> args.length < 2 ? usage() : BuildCommand.run(args);
-      case "test" -> args.length < 2 ? usage() : TestCommand.run(args);
+      case "lock" -> args.length != 2 ? usage() : LockCommand.run(args);
+      case "build" -> args.length != 2 ? usage() : BuildCommand.run(args);
+      case "test" -> args.length != 2 ? usage() : TestCommand.run(args);
       default -> usage();
     };
   }

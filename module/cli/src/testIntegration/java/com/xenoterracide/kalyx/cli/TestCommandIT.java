@@ -7,10 +7,14 @@ package com.xenoterracide.kalyx.cli;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.xenoterracide.kalyx.lock.it.SampleProjects;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.PrintStream;
 import java.lang.module.ModuleDescriptor;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -26,6 +30,19 @@ class TestCommandIT {
     @Test
     void readsPackagePrivate() {
       assertEquals("goodbye", new Greeter().greet());
+    }
+  }
+  """;
+
+  private static final String HANGING_TEST = """
+  package com.example.app;
+
+  import org.junit.jupiter.api.Test;
+
+  class GreeterWhiteboxTest {
+    @Test
+    void hangs() throws InterruptedException {
+      Thread.sleep(Long.MAX_VALUE);
     }
   }
   """;
@@ -63,5 +80,27 @@ class TestCommandIT {
     var exit = Main.run(new String[] { "test", root.toString() });
 
     assertThat(exit).isEqualTo(ExitCode.ERROR.value());
+  }
+
+  @Test
+  void testFailsInOneLineWhenTheSuiteForkDoesNotExitInTime() throws IOException {
+    var root = SampleProjects.writeTo(this.tempDir);
+    var whitebox = root.resolve("src/com.example.app/test/java/com/example/app/GreeterWhiteboxTest.java");
+    Files.writeString(whitebox, HANGING_TEST);
+    assertThat(Main.run(new String[] { "lock", root.toString() })).isEqualTo(ExitCode.OK.value());
+    assertThat(Main.run(new String[] { "build", root.toString() })).isEqualTo(ExitCode.OK.value());
+
+    var err = new ByteArrayOutputStream();
+    var original = System.err;
+    System.setErr(new PrintStream(err, true, StandardCharsets.UTF_8));
+    int exit;
+    try {
+      exit = TestCommand.run(new String[] { "test", root.toString() }, Duration.ofMillis(500));
+    } finally {
+      System.setErr(original);
+    }
+
+    assertThat(exit).isEqualTo(ExitCode.ERROR.value());
+    assertThat(err.toString(StandardCharsets.UTF_8)).contains("kalyx: ").contains("did not exit within");
   }
 }

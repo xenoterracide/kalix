@@ -6,7 +6,10 @@ package com.xenoterracide.kalyx.cli;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
@@ -49,8 +52,18 @@ class MainTest {
   }
 
   @Test
+  void runReturnsUsageWhenLockHasExtraArguments() {
+    assertThat(Main.run(new String[] { "lock", this.tempDir.toString(), "--flag" })).isEqualTo(ExitCode.USAGE.value());
+  }
+
+  @Test
   void runReturnsUsageWhenBuildHasNoProjectRoot() {
     assertThat(Main.run(new String[] { "build" })).isEqualTo(ExitCode.USAGE.value());
+  }
+
+  @Test
+  void runReturnsUsageWhenBuildHasExtraArguments() {
+    assertThat(Main.run(new String[] { "build", this.tempDir.toString(), "extra" })).isEqualTo(ExitCode.USAGE.value());
   }
 
   @Test
@@ -119,6 +132,11 @@ class MainTest {
   }
 
   @Test
+  void runReturnsUsageWhenTestHasExtraArguments() {
+    assertThat(Main.run(new String[] { "test", this.tempDir.toString(), "extra" })).isEqualTo(ExitCode.USAGE.value());
+  }
+
+  @Test
   void runReturnsErrorWhenTestHasNoLock() {
     assertThat(Main.run(new String[] { "test", this.tempDir.toString() })).isEqualTo(ExitCode.ERROR.value());
   }
@@ -144,6 +162,28 @@ class MainTest {
     var exit = Main.run(new String[] { "test", root.toString() });
 
     assertThat(exit).isEqualTo(ExitCode.OK.value());
+  }
+
+  @Test
+  void runReturnsErrorWhenAModulesDirectoryNamesAnotherModule() throws IOException {
+    var root = this.tempDir.resolve("renamed");
+    writeJdkOnlyProject(root);
+    assertThat(Main.run(new String[] { "lock", root.toString() })).isEqualTo(ExitCode.OK.value());
+    Files.move(root.resolve("src/com.example.app"), root.resolve("src/renamed"));
+    assertThat(Main.run(new String[] { "build", root.toString() })).isEqualTo(ExitCode.OK.value());
+
+    var err = new ByteArrayOutputStream();
+    var original = System.err;
+    System.setErr(new PrintStream(err, true, StandardCharsets.UTF_8));
+    try {
+      var exit = Main.run(new String[] { "test", root.toString() });
+
+      assertThat(exit).isEqualTo(ExitCode.ERROR.value());
+    } finally {
+      System.setErr(original);
+    }
+
+    assertThat(err.toString(StandardCharsets.UTF_8)).contains("renamed").contains("com.example.app");
   }
 
   @Test

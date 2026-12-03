@@ -18,6 +18,6 @@ project_kind: cli
 project_name: kalix
 project_purpose: Kalyx is a build system and dependency manager for the Java ecosystem.
 project_title: Kalyx
-project_usage: Kalyx is in development. See spec/ for the design.
+project_usage: Kalyx is in development. See docs/spec/ for the design.
 template_type: java
 

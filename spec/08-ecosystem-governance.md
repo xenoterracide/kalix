@@ -123,12 +123,12 @@ Consider Spring Framework:
 ```java
 // Current (violates convention)
 module spring.core {
-    exports org.springframework.core;
+  exports org.springframework.core;
 }
 
 // What it should be
 module org.springframework.core {
-    exports org.springframework.core;
+  exports org.springframework.core;
 }
 ```
 

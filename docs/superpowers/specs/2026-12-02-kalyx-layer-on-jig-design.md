@@ -51,7 +51,8 @@ the lock, is the product.
   files.
 - `kalyx.lock` is immutable, committed, and the only input builds read.
 - Supply chain: hashes, PGP, advisories, malware block (specs 06, 08).
-- Every seam is a Java argfile. No fork of jig.
+- Every seam is a Java argfile. No fork of jig's code. Kalyx calls jig
+  in-process through its public ToolProvider.
 
 ## Non-goals
 
@@ -125,6 +126,12 @@ A build may download pinned bytes — the zero command, spec 06
 unchanged. It may not select versions; nothing is left to select.
 `run fetch` primes jig's cache for offline work (UC-007), and v1 keeps
 one artifact cache: jig's.
+
+Kalyx calls jig in-process through its public ToolProvider — no
+shelled-out subprocess, no JVM restart per step, the same arg contract.
+The module layer serving the lookup keeps jig out of Kalyx's own
+descriptor. Untrusted code stays in its own JVM: suites, and apps
+through bare `run`.
 
 Suites are one mechanism with per-suite patch and reads sets:
 
@@ -201,6 +208,8 @@ syntax. Reserved words still error (spec 11).
   migration to Kalyx-on-jig — is a Transition milestone. (2026-12-02)
 - Tool BOMs live under `.config/klx/` with the product BOM — never the
   root. (2026-12-02)
+- jig runs in-process through its ToolProvider, not as a subprocess.
+  (2026-12-02)
 
 ## Calls
 

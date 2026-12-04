@@ -8,6 +8,7 @@
 module com.xenoterracide.kalyx.lock {
   requires static org.jspecify;
   requires com.fasterxml.jackson.databind;
+  requires com.netflix.tools.jig;
   requires org.apache.maven.v3.model;
   requires org.codehaus.plexus.util.xml;
 

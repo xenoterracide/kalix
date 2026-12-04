@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 class JigToolTest {
 
   @Test
-  void locateBridgesToTheRuntimeJigToolAndLooksUpModuleNames() {
+  void locateFindsTheRequiredModulesProviderAndLooksUpModuleNames() {
     var jig = JigTool.locate();
 
     assertThat(jig.lookupModule("org.apache.commons", "commons-lang3", "3.18.0")).contains("org.apache.commons.lang3");

@@ -4,34 +4,26 @@
 
 package com.xenoterracide.kalyx.lock;
 
-import java.io.File;
 import java.io.PrintWriter;
 import java.io.StringWriter;
-import java.lang.module.ModuleFinder;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.Arrays;
-import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.ServiceLoader;
-import java.util.Set;
 import java.util.spi.ToolProvider;
 
 /**
- * The runtime bridge to the {@code com.netflix:com.netflix.tools.jig} tool jar.
+ * The engine's link to the {@code com.netflix:com.netflix.tools.jig} tool module.
  *
- * <p>The engine never requires jig at compile time; the jar rides the runtime class path and this
- * class builds a private module layer over it, service-loading the tool provider named
- * {@code jig} (the name is pinned by the spike that proved the recipe).</p>
+ * <p>The engine requires the module at compile time and locates its tool provider through the
+ * standard ServiceLoader in the engine's own layer: a jig release that drops the provider or
+ * renames the module fails the engine's compile. The exported {@code com.netflix.module} API
+ * covers module hashes and a compiler front, none of the engine's tool seams — the resolve,
+ * the GAV-to-module lookup, and the {@code <origin>} cache read have no exported types — so
+ * those stay on the provider's command surface, pinned by the integration tests.</p>
  */
 public final class JigTool {
 
   private static final String JIG_MODULE = "com.netflix.tools.jig";
-
-  private static final String JIG_JAR_PREFIX = "com.netflix.tools.jig-";
-
-  private static final String PROVIDER_NAME = "jig";
 
   private final ToolProvider tool;
 
@@ -40,48 +32,23 @@ public final class JigTool {
   }
 
   /**
-   * Locates the jig jar on the runtime search paths and bridges to its tool provider.
+   * Locates jig's tool provider in the engine's own module layer.
    *
-   * @return the bridged tool
-   * @throws IllegalStateException when the jar is not on the runtime class path or module path, or
-   *         the jar provides no tool named {@code jig}
+   * @return the engine's jig tool
+   * @throws IllegalStateException when the required module provides no tool provider
    */
   public static JigTool locate() {
-    var jar = findJigJar();
-    var finder = ModuleFinder.of(jar);
-    var configuration = ModuleLayer.boot()
-      .configuration()
-      .resolveAndBind(finder, ModuleFinder.of(), Set.of(JIG_MODULE));
-    var layer = ModuleLayer.defineModulesWithOneLoader(
-      configuration,
-      List.of(ModuleLayer.boot()),
-      ClassLoader.getPlatformClassLoader()
-    ).layer();
-    return ServiceLoader.load(layer, ToolProvider.class)
+    return ServiceLoader.load(ToolProvider.class)
       .stream()
+      .filter(JigTool::isJigProvider)
+      .findFirst()
       .map(ServiceLoader.Provider::get)
-      .filter(tool -> tool.name().equals(PROVIDER_NAME))
       .map(JigTool::new)
-      .findFirst()
-      .orElseThrow(() -> new IllegalStateException("no ToolProvider named '" + PROVIDER_NAME + "' in " + jar));
+      .orElseThrow(() -> new IllegalStateException("no ToolProvider provided by module " + JIG_MODULE));
   }
 
-  private static Path findJigJar() {
-    var runtimePaths =
-      System.getProperty("java.class.path", "") + File.pathSeparator + System.getProperty("jdk.module.path", "");
-    return Arrays.stream(runtimePaths.split(File.pathSeparator))
-      .map(Path::of)
-      .filter(Files::isRegularFile)
-      .filter(JigTool::isJigJar)
-      .findFirst()
-      .orElseThrow(() ->
-        new IllegalStateException("no " + JIG_JAR_PREFIX + "*.jar on the runtime class path or module path")
-      );
-  }
-
-  private static boolean isJigJar(Path path) {
-    var fileName = path.getFileName();
-    return fileName != null && fileName.toString().startsWith(JIG_JAR_PREFIX);
+  private static boolean isJigProvider(ServiceLoader.Provider<ToolProvider> provider) {
+    return JIG_MODULE.equals(provider.type().getModule().getName());
   }
 
   /**

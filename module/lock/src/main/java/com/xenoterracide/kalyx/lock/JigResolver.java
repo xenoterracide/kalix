@@ -23,7 +23,7 @@ final class JigResolver {
   /**
    * Resolves the pins' compile-time closure into an argfile.
    *
-   * @param jig the bridged jig tool
+   * @param jig the engine's jig tool
    * @param pins the BOM's pins, module name to constraint
    * @return the argfile jig wrote: the closure's module path and root modules
    * @throws IllegalStateException when jig's resolve exits nonzero, with its output

@@ -48,12 +48,11 @@ SPDX-License-Identifier: CC0-1.0
       <groupId>org.codehaus.plexus</groupId>
       <artifactId>plexus-xml</artifactId>
     </dependency>
-    <!-- rides the runtime class path: the engine bridges to it at runtime and
-      never requires it at compile time -->
+    <!-- a compile-time dependency: the engine requires the tool module and locates its
+      ToolProvider through the standard ServiceLoader -->
     <dependency>
       <groupId>com.netflix</groupId>
       <artifactId>com.netflix.tools.jig</artifactId>
-      <scope>runtime</scope>
     </dependency>
 
     <!-- Test dependencies -->
@@ -106,7 +105,8 @@ SPDX-License-Identifier: CC0-1.0
           <execution>
             <id>analyze-dependencies</id>
             <configuration>
-              <!-- jig is the runtime-bridged tool: no compile-time reference by design -->
+              <!-- the engine requires the jig module but drives it through its ToolProvider,
+                a service the bytecode analyzer cannot see -->
               <ignoredUnusedDeclaredDependencies combine.children="append">
                 <ignoredUnusedDeclaredDependency>com.netflix:com.netflix.tools.jig</ignoredUnusedDeclaredDependency>
               </ignoredUnusedDeclaredDependencies>

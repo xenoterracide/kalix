@@ -68,6 +68,20 @@ class ForkIT {
       .hasMessageContaining(ChattyChild.SENTINEL);
   }
 
+  @Test
+  void runFailsWithinTheDrainBoundWhenADescendantHoldsTheOutputPipe() {
+    var command = List.of(javaBinary(), "-cp", testClasses(), LingeringChild.class.getName(), "30");
+    var start = System.nanoTime();
+
+    assertThatThrownBy(() -> Fork.run(command, MODULE, Duration.ofSeconds(30)))
+      .isInstanceOf(IllegalStateException.class)
+      .hasMessageContaining("did not finish within")
+      .hasMessageContaining("a lingering descendant holds the output pipe");
+
+    // the drain is bounded well under the descendant's own 30s sleep: unbounded, this waits it out
+    assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(15));
+  }
+
   private static void interruptWhenParked(Thread main, Path pidFile) {
     try {
       if (fileAppears(pidFile, PARK_BOUND)) {

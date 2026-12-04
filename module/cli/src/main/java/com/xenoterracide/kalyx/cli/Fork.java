@@ -14,7 +14,7 @@ import java.util.concurrent.atomic.AtomicReference;
 /**
  * A suite's forked JVM: the merged output is drained concurrently with a bounded wait, so a
  * child that fills the pipe buffer and wedges cannot deadlock the parent — untrusted suite
- * code can never hang the verb.
+ * code can never hang the verb, not even by dying while a descendant inherits the pipe.
  */
 final class Fork {
 
@@ -30,8 +30,9 @@ final class Fork {
    * @param module the suite's module, naming the fork in every error
    * @param timeout the bound on the fork's lifetime, must be positive
    * @throws IllegalStateException when the fork does not exit within the timeout, naming the
-   *         suite and the timeout, exits nonzero, with its output, or the wait is interrupted,
-   *         after the fork is destroyed
+   *         suite and the timeout, exits nonzero, with its output, the wait is interrupted, or
+   *         its output drain outlives {@link #READER_JOIN_BOUND} after the fork's exit — a
+   *         lingering descendant holds the pipe — after the fork is destroyed where it applies
    * @throws UncheckedIOException when the JVM cannot be forked or its output cannot be read
    */
   static void run(List<String> command, String module, Duration timeout) {
@@ -46,10 +47,12 @@ final class Fork {
     try {
       if (!process.waitFor(timeout)) {
         process.destroyForcibly();
+        // the destroyed fork is dead, so a still-blocked reader holds nothing left to report:
+        // abandoned as a daemon, it dies with the pipe it is stuck on
         joinBriefly(reader);
         throw new IllegalStateException("the suite of " + module + " did not exit within " + timeout);
       }
-      complete(process, reader, readFailure, output);
+      complete(process, reader, readFailure, output, module);
     } catch (InterruptedException e) {
       // the parent is going down: an abandoned fork must not outlive its waiter
       process.destroyForcibly();
@@ -74,22 +77,40 @@ final class Fork {
   }
 
   /**
-   * Completes an exited fork: joins the reader, surfaces a failed drain, and fails on a nonzero
-   * exit with the drained output.
+   * Completes an exited fork: joins the reader bounded, surfaces a failed drain, and fails on
+   * a nonzero exit with the drained output.
+   *
+   * <p>The fork's exit does not close the output pipe when a descendant inherits it, so the
+   * drain can outlive the fork itself: a drain that outlives {@link #READER_JOIN_BOUND} is cut
+   * loose by a best-effort stream close and failed in one line, never waited out.</p>
    *
    * @param process the exited fork
    * @param reader the fork's drain thread
    * @param readFailure the drain's captured failure
    * @param output the drained output
+   * @param module the suite's module, naming the error
+   * @throws IllegalStateException when the drain outlives the bound — a lingering descendant
+   *         holds the output pipe — or the fork exits nonzero, with its output
    * @throws InterruptedException when the join is interrupted
    */
   private static void complete(
     Process process,
     Thread reader,
     AtomicReference<IOException> readFailure,
-    AtomicReference<String> output
+    AtomicReference<String> output,
+    String module
   ) throws InterruptedException {
-    joinReader(reader);
+    if (!joinBriefly(reader)) {
+      closeBestEffort(process);
+      throw new IllegalStateException(
+        "the output drain of " +
+          module +
+          " did not finish within " +
+          READER_JOIN_BOUND +
+          ": " +
+          "a lingering descendant holds the output pipe"
+      );
+    }
     var failure = readFailure.get();
     if (failure != null) {
       throw new UncheckedIOException("could not read the suite fork's output", failure);
@@ -120,20 +141,40 @@ final class Fork {
     }
   }
 
-  private static void joinReader(Thread reader) throws InterruptedException {
-    while (reader.isAlive()) {
-      reader.join();
+  /**
+   * Closes the fork's output stream, best-effort: the close breaks the blocked drain reader
+   * loose where the platform honors it — the pipe still dies with the descendant that holds
+   * it, and the abandoned daemon reader goes with it.
+   *
+   * @param process the exited fork
+   */
+  private static void closeBestEffort(Process process) {
+    // CHECKSTYLE.OFF: EmptyCatchBlock
+    try {
+      process.getInputStream().close();
+    } catch (IOException e) {
+      // best-effort by design: nothing left to report can be read anyway, and a close failure
+      // has no recovery — the descendant's own death closes the pipe
     }
+    // CHECKSTYLE.ON: EmptyCatchBlock
   }
 
-  private static void joinBriefly(Thread reader) throws InterruptedException {
+  /**
+   * Joins the drain thread, bounded by {@link #READER_JOIN_BOUND}.
+   *
+   * @param reader the fork's drain thread
+   * @return whether the drain finished within the bound
+   * @throws InterruptedException when the join is interrupted
+   */
+  private static boolean joinBriefly(Thread reader) throws InterruptedException {
     var deadline = System.nanoTime() + READER_JOIN_BOUND.toNanos();
     while (reader.isAlive()) {
       var remaining = deadline - System.nanoTime();
       if (remaining <= 0) {
-        return;
+        return false;
       }
       reader.join(Duration.ofNanos(remaining));
     }
+    return true;
   }
 }

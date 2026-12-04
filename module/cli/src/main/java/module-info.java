@@ -8,4 +8,9 @@
 module com.xenoterracide.kalyx.cli {
   requires static org.jspecify;
   requires com.xenoterracide.kalyx.lock;
+  requires info.picocli;
+
+  // picocli injects the verb adapters' parser-annotated fields reflectively: the rim package
+  // opens to the parser and to nothing else
+  opens com.xenoterracide.kalyx.cli to info.picocli;
 }

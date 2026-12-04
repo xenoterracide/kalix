@@ -30,7 +30,7 @@ class MainTest {
     var root = this.tempDir.resolve("jdk-only");
     writeJdkOnlyProject(root);
 
-    var exit = Main.run(new String[] { "lock", root.toString() });
+    var exit = Main.execute("lock", root.toString());
 
     assertThat(exit).isEqualTo(0);
     assertThat(root.resolve("kalyx.lock")).isRegularFile();
@@ -38,51 +38,70 @@ class MainTest {
 
   @Test
   void runReturnsErrorWhenTheProjectCannotBeLocked() {
-    assertThat(Main.run(new String[] { "lock", this.tempDir.toString() })).isEqualTo(1);
+    assertThat(Main.execute("lock", this.tempDir.toString())).isEqualTo(1);
   }
 
   @Test
   void runReturnsUsageWhenNoVerbIsGiven() {
-    assertThat(Main.run(new String[] {})).isEqualTo(2);
+    var outcome = execute();
+
+    assertThat(outcome.exit()).isEqualTo(2);
+    // the essential tokens, not picocli's exact formatting
+    assertThat(outcome.err()).contains("Usage:").contains("lock").contains("build").contains("test");
   }
 
   @Test
   void runReturnsUsageForAnUnknownVerb() {
-    assertThat(Main.run(new String[] { "frobnicate", this.tempDir.toString() })).isEqualTo(2);
+    var outcome = execute("frobnicate", this.tempDir.toString());
+
+    assertThat(outcome.exit()).isEqualTo(2);
+    assertThat(outcome.err()).contains("frobnicate");
   }
 
   @Test
   void runReturnsUsageWhenLockHasNoProjectRoot() {
-    assertThat(Main.run(new String[] { "lock" })).isEqualTo(2);
+    var outcome = execute("lock");
+
+    assertThat(outcome.exit()).isEqualTo(2);
+    assertThat(outcome.err()).contains("Usage:").contains("lock").contains("<project-root>");
   }
 
   @Test
   void runReturnsUsageWhenLockHasExtraArguments() {
-    assertThat(Main.run(new String[] { "lock", this.tempDir.toString(), "--flag" })).isEqualTo(2);
+    var outcome = execute("lock", this.tempDir.toString(), "--flag");
+
+    assertThat(outcome.exit()).isEqualTo(2);
+    assertThat(outcome.err()).contains("Usage:").contains("<project-root>");
   }
 
   @Test
   void runReturnsUsageWhenBuildHasNoProjectRoot() {
-    assertThat(Main.run(new String[] { "build" })).isEqualTo(2);
+    var outcome = execute("build");
+
+    assertThat(outcome.exit()).isEqualTo(2);
+    assertThat(outcome.err()).contains("Usage:").contains("build").contains("<project-root>");
   }
 
   @Test
   void runReturnsUsageWhenBuildHasExtraArguments() {
-    assertThat(Main.run(new String[] { "build", this.tempDir.toString(), "extra" })).isEqualTo(2);
+    var outcome = execute("build", this.tempDir.toString(), "extra");
+
+    assertThat(outcome.exit()).isEqualTo(2);
+    assertThat(outcome.err()).contains("Usage:").contains("<project-root>");
   }
 
   @Test
   void runReturnsErrorWhenBuildHasNoLock() {
-    assertThat(Main.run(new String[] { "build", this.tempDir.toString() })).isEqualTo(1);
+    assertThat(Main.execute("build", this.tempDir.toString())).isEqualTo(1);
   }
 
   @Test
   void runBuildsAProjectWhoseDescriptorOnlyRequiresJdkModules() throws IOException {
     var root = this.tempDir.resolve("jdk-only");
     writeJdkOnlyProject(root);
-    assertThat(Main.run(new String[] { "lock", root.toString() })).isEqualTo(0);
+    assertThat(Main.execute("lock", root.toString())).isEqualTo(0);
 
-    var exit = Main.run(new String[] { "build", root.toString() });
+    var exit = Main.execute("build", root.toString());
 
     assertThat(exit).isEqualTo(0);
     assertThat(root.resolve("out/com.example.app/classes/module-info.class")).isRegularFile();
@@ -94,7 +113,7 @@ class MainTest {
     Files.createDirectories(root);
     writeLock(root, new KalyxLock(List.of()));
 
-    assertThat(Main.run(new String[] { "build", root.toString() })).isEqualTo(1);
+    assertThat(Main.execute("build", root.toString())).isEqualTo(1);
   }
 
   @Test
@@ -103,7 +122,7 @@ class MainTest {
     Files.createDirectories(root.resolve("src/empty-dir"));
     writeLock(root, new KalyxLock(List.of()));
 
-    assertThat(Main.run(new String[] { "build", root.toString() })).isEqualTo(1);
+    assertThat(Main.execute("build", root.toString())).isEqualTo(1);
   }
 
   @Test
@@ -113,7 +132,7 @@ class MainTest {
     Files.writeString(root.resolve("src/com.example.broken/main/java/module-info.java"), "module broken {");
     writeLock(root, new KalyxLock(List.of()));
 
-    assertThat(Main.run(new String[] { "build", root.toString() })).isEqualTo(1);
+    assertThat(Main.execute("build", root.toString())).isEqualTo(1);
   }
 
   @Test
@@ -140,31 +159,37 @@ class MainTest {
       )
     );
 
-    assertThat(Main.run(new String[] { "build", root.toString() })).isEqualTo(1);
+    assertThat(Main.execute("build", root.toString())).isEqualTo(1);
   }
 
   @Test
   void runReturnsUsageWhenTestHasNoProjectRoot() {
-    assertThat(Main.run(new String[] { "test" })).isEqualTo(2);
+    var outcome = execute("test");
+
+    assertThat(outcome.exit()).isEqualTo(2);
+    assertThat(outcome.err()).contains("Usage:").contains("test").contains("<project-root>");
   }
 
   @Test
   void runReturnsUsageWhenTestHasExtraArguments() {
-    assertThat(Main.run(new String[] { "test", this.tempDir.toString(), "extra" })).isEqualTo(2);
+    var outcome = execute("test", this.tempDir.toString(), "extra");
+
+    assertThat(outcome.exit()).isEqualTo(2);
+    assertThat(outcome.err()).contains("Usage:").contains("<project-root>");
   }
 
   @Test
   void runReturnsErrorWhenTestHasNoLock() {
-    assertThat(Main.run(new String[] { "test", this.tempDir.toString() })).isEqualTo(1);
+    assertThat(Main.execute("test", this.tempDir.toString())).isEqualTo(1);
   }
 
   @Test
   void runReturnsErrorWhenTestRunsBeforeBuild() throws IOException {
     var root = this.tempDir.resolve("unbuilt");
     writeJdkOnlyProject(root);
-    assertThat(Main.run(new String[] { "lock", root.toString() })).isEqualTo(0);
+    assertThat(Main.execute("lock", root.toString())).isEqualTo(0);
 
-    var exit = Main.run(new String[] { "test", root.toString() });
+    var exit = Main.execute("test", root.toString());
 
     assertThat(exit).isEqualTo(1);
   }
@@ -173,10 +198,10 @@ class MainTest {
   void runTestsAProjectWhoseDescriptorOnlyRequiresJdkModules() throws IOException {
     var root = this.tempDir.resolve("jdk-only");
     writeJdkOnlyProject(root);
-    assertThat(Main.run(new String[] { "lock", root.toString() })).isEqualTo(0);
-    assertThat(Main.run(new String[] { "build", root.toString() })).isEqualTo(0);
+    assertThat(Main.execute("lock", root.toString())).isEqualTo(0);
+    assertThat(Main.execute("build", root.toString())).isEqualTo(0);
 
-    var exit = Main.run(new String[] { "test", root.toString() });
+    var exit = Main.execute("test", root.toString());
 
     assertThat(exit).isEqualTo(0);
   }
@@ -185,15 +210,15 @@ class MainTest {
   void runReturnsErrorWhenAModulesDirectoryNamesAnotherModule() throws IOException {
     var root = this.tempDir.resolve("renamed");
     writeJdkOnlyProject(root);
-    assertThat(Main.run(new String[] { "lock", root.toString() })).isEqualTo(0);
+    assertThat(Main.execute("lock", root.toString())).isEqualTo(0);
     Files.move(root.resolve("src/com.example.app"), root.resolve("src/renamed"));
-    assertThat(Main.run(new String[] { "build", root.toString() })).isEqualTo(0);
+    assertThat(Main.execute("build", root.toString())).isEqualTo(0);
 
     var err = new ByteArrayOutputStream();
     var original = System.err;
     System.setErr(new PrintStream(err, true, StandardCharsets.UTF_8));
     try {
-      var exit = Main.run(new String[] { "test", root.toString() });
+      var exit = Main.execute("test", root.toString());
 
       assertThat(exit).isEqualTo(1);
     } finally {
@@ -209,7 +234,7 @@ class MainTest {
     Files.createDirectories(root);
     writeLock(root, new KalyxLock(List.of()));
 
-    assertThat(Main.run(new String[] { "test", root.toString() })).isEqualTo(1);
+    assertThat(Main.execute("test", root.toString())).isEqualTo(1);
   }
 
   @Test
@@ -218,7 +243,7 @@ class MainTest {
     Files.createDirectories(root.resolve("src/empty-dir"));
     writeLock(root, new KalyxLock(List.of()));
 
-    assertThat(Main.run(new String[] { "test", root.toString() })).isEqualTo(1);
+    assertThat(Main.execute("test", root.toString())).isEqualTo(1);
   }
 
   @Test
@@ -240,10 +265,10 @@ class MainTest {
       }
       """
     );
-    assertThat(Main.run(new String[] { "lock", root.toString() })).isEqualTo(0);
-    assertThat(Main.run(new String[] { "build", root.toString() })).isEqualTo(0);
+    assertThat(Main.execute("lock", root.toString())).isEqualTo(0);
+    assertThat(Main.execute("build", root.toString())).isEqualTo(0);
 
-    var exit = Main.run(new String[] { "test", root.toString() });
+    var exit = Main.execute("test", root.toString());
 
     assertThat(exit).isEqualTo(1);
   }
@@ -262,8 +287,8 @@ class MainTest {
     try {
       Files.setPosixFilePermissions(src, PosixFilePermissions.fromString("---------"));
       System.setErr(new PrintStream(err, true, StandardCharsets.UTF_8));
-      build = Main.run(new String[] { "build", root.toString() });
-      test = Main.run(new String[] { "test", root.toString() });
+      build = Main.execute("build", root.toString());
+      test = Main.execute("test", root.toString());
     } finally {
       System.setErr(original);
       Files.setPosixFilePermissions(src, permissions);
@@ -281,7 +306,7 @@ class MainTest {
     var root = this.tempDir.resolve("sealed-descriptor");
     writeJdkOnlyProject(root);
     writeLock(root, new KalyxLock(List.of()));
-    assertThat(Main.run(new String[] { "build", root.toString() })).isEqualTo(0);
+    assertThat(Main.execute("build", root.toString())).isEqualTo(0);
     var descriptor = root.resolve("out/com.example.app/classes/module-info.class");
     var permissions = Files.getPosixFilePermissions(descriptor);
     var err = new ByteArrayOutputStream();
@@ -290,7 +315,7 @@ class MainTest {
     try {
       Files.setPosixFilePermissions(descriptor, PosixFilePermissions.fromString("---------"));
       System.setErr(new PrintStream(err, true, StandardCharsets.UTF_8));
-      exit = Main.run(new String[] { "test", root.toString() });
+      exit = Main.execute("test", root.toString());
     } finally {
       System.setErr(original);
       Files.setPosixFilePermissions(descriptor, permissions);
@@ -307,7 +332,7 @@ class MainTest {
     writeModule(root, "com.example.provider", List.of());
     writeLock(root, new KalyxLock(List.of()));
 
-    var exit = Main.run(new String[] { "build", root.toString() });
+    var exit = Main.execute("build", root.toString());
 
     assertThat(exit).isEqualTo(0);
     assertThat(root.resolve("out/com.example.dep/classes/module-info.class")).isRegularFile();
@@ -325,7 +350,7 @@ class MainTest {
     int exit;
     try {
       System.setErr(new PrintStream(err, true, StandardCharsets.UTF_8));
-      exit = Main.run(new String[] { "build", root.toString() });
+      exit = Main.execute("build", root.toString());
     } finally {
       System.setErr(original);
     }
@@ -333,6 +358,19 @@ class MainTest {
     // the descriptor compile rejects the cycle before the order sort runs
     assertThat(exit).isEqualTo(1);
     assertThat(err.toString(StandardCharsets.UTF_8)).contains("kalyx: ").contains("cyclic dependence");
+  }
+
+  private static Outcome execute(String... args) {
+    var err = new ByteArrayOutputStream();
+    var original = System.err;
+    System.setErr(new PrintStream(err, true, StandardCharsets.UTF_8));
+    int exit;
+    try {
+      exit = Main.execute(args);
+    } finally {
+      System.setErr(original);
+    }
+    return new Outcome(exit, err.toString(StandardCharsets.UTF_8));
   }
 
   private static void writeLock(Path root, KalyxLock lock) {
@@ -374,4 +412,6 @@ class MainTest {
       """
     );
   }
+
+  private record Outcome(int exit, String err) {}
 }

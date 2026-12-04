@@ -4,39 +4,37 @@
 
 package com.xenoterracide.kalyx.cli;
 
-import com.xenoterracide.kalyx.lock.LockGenerator;
 import java.nio.file.Path;
+import java.util.Objects;
+import java.util.concurrent.Callable;
+import org.jspecify.annotations.Nullable;
+import picocli.CommandLine.Command;
+import picocli.CommandLine.Parameters;
 
 /**
- * The lock verb: generates a project's lock from its BOM and writes it at the project root.
+ * The lock verb's CLI adapter: the rim that hands the parser's project root to the lock core.
+ *
+ * <p>The parser injects the annotated field after construction — the mutable-field idiom
+ * picocli requires, tolerated here and nowhere else; the core sees only its immutable
+ * input.</p>
  */
-public final class LockCommand {
+@Command(name = "lock", description = "generate the project's kalyx.lock from its BOM")
+final class LockCommand implements Callable<Integer> {
 
-  private static final String BOM_POM = ".config/klx/pom.xml";
-
-  private static final String LOCK_FILE = "kalyx.lock";
-
-  private LockCommand() {}
+  // null until the parse fills it: the parser's injection target, never read by the core
+  @Parameters(index = "0", paramLabel = "<project-root>")
+  private @Nullable Path projectRoot;
 
   /**
-   * Locks the project rooted at {@code args[1]}: the BOM at
-   * {@code <projectRoot>/.config/klx/pom.xml} pins the closure, and the lock lands at
-   * {@code <projectRoot>/kalyx.lock}.
+   * Runs the lock verb's core.
    *
-   * @param args the verb's arguments: {@code args[1]} is the project root
-   * @return the exit status: {@link ExitCode#OK} when the lock was written, or {@link ExitCode#ERROR}
-   *         after one printed line when the project cannot be locked
+   * @return the exit status: {@link ExitCode#OK}'s value when the lock was written; a failure
+   *         is a {@link RuntimeException} for the one CLI boundary handler to report
    */
-  // catching any runtime failure is the CLI boundary's job: one printed line per error
-  @SuppressWarnings("checkstyle:illegalcatch")
-  static int run(String[] args) {
-    try {
-      var root = Path.of(args[1]).toAbsolutePath().normalize();
-      var lock = new LockGenerator().generate(root, root.resolve(BOM_POM));
-      lock.write(root.resolve(LOCK_FILE));
-      return ExitCode.OK.value();
-    } catch (RuntimeException e) {
-      return Errors.report(e);
-    }
+  @Override
+  public Integer call() {
+    var root = Objects.requireNonNull(this.projectRoot, "projectRoot");
+    new LockVerb(root).execute();
+    return ExitCode.OK.value();
   }
 }

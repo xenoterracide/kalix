@@ -4,49 +4,69 @@
 
 package com.xenoterracide.kalyx.cli;
 
+import picocli.CommandLine;
+
 /**
- * The run binary's entry point: a dispatch table over the verbs, in-JVM testable.
+ * The run binary's entry point: the picocli wiring over the verb adapters, in-JVM testable.
  */
 public final class Main {
-
-  private static final String USAGE = "usage: run <lock|build|test> <project-root>";
 
   private Main() {}
 
   /**
-   * Dispatches the verb named by the first argument, and everything a verb prints goes to standard
-   * error: the process stays silent on success.
+   * Parses and runs the verb named by the arguments: everything a verb prints goes to standard
+   * error, and the process stays silent on success.
    *
    * @param args the invocation: exactly a verb and the project root — anything else is usage
    * @return the exit status the process should exit with
    */
-  public static int run(String[] args) {
-    if (args.length == 0) {
-      return usage();
+  public static int execute(String... args) {
+    return execute(CommandLine.defaultFactory(), args);
+  }
+
+  /**
+   * The integration seam: the factory that builds the verb instances the parser dispatches, so
+   * a pre-built verb can ride the full boundary.
+   *
+   * @param factory the creator of the verb instances picocli dispatches
+   * @param args the invocation: exactly a verb and the project root — anything else is usage
+   * @return the exit status the process should exit with
+   */
+  static int execute(CommandLine.IFactory factory, String... args) {
+    var cli = new CommandLine(new RunCommand(), factory);
+    cli.setExecutionExceptionHandler(Main::reportFailure);
+    return cli.execute(args);
+  }
+
+  /**
+   * The one CLI boundary: a verb's failure is one printed line, and the usage errors stay
+   * picocli's own.
+   *
+   * @param failure the failure a verb threw
+   * @param command the failing command
+   * @param parse the parse that dispatched it
+   * @return the exit status after the printed line: {@link ExitCode#ERROR}'s value
+   * @throws IllegalStateException when the parser hands the boundary a failure no verb
+   *         declares: no verb throws a checked failure
+   */
+  private static int reportFailure(Exception failure, CommandLine command, CommandLine.ParseResult parse) {
+    if (failure instanceof RuntimeException runtime) {
+      return Errors.report(runtime);
     }
-    return switch (args[0]) {
-      case "lock" -> args.length != 2 ? usage() : LockCommand.run(args);
-      case "build" -> args.length != 2 ? usage() : BuildCommand.run(args);
-      case "test" -> args.length != 2 ? usage() : TestCommand.run(args);
-      default -> usage();
-    };
+    // anything but a runtime failure is the parser's own malfunction: crash loudly
+    throw new IllegalStateException(failure);
   }
 
   // CHECKSTYLE.OFF: UncommentedMain
   // this main is the real entry point, not a debugging leftover — the check exists for those
   /**
-   * The process entry point: exits with {@link #run(String[])}'s status.
+   * The process entry point: exits with {@link #execute(String...)}'s status.
    *
    * @param args the command line
    */
   public static void main(String[] args) {
-    System.exit(run(args));
+    System.exit(execute(args));
   }
 
   // CHECKSTYLE.ON: UncommentedMain
-
-  private static int usage() {
-    System.err.println(USAGE);
-    return ExitCode.USAGE.value();
-  }
 }

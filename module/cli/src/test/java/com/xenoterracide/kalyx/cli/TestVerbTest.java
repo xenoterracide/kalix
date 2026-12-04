@@ -6,18 +6,19 @@ package com.xenoterracide.kalyx.cli;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.nio.file.Path;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
 
-class TestCommandTest {
+class TestVerbTest {
 
   @Test
-  void runRejectsAForkTimeoutThatIsNotPositive() {
-    assertThatThrownBy(() -> TestCommand.run(new String[] { "test", "/nonexistent" }, Duration.ZERO))
+  void constructorRejectsAForkTimeoutThatIsNotPositive() {
+    assertThatThrownBy(() -> new TestVerb(Path.of("/nonexistent"), Duration.ZERO))
       .isInstanceOf(IllegalArgumentException.class)
       .hasMessageContaining("forkTimeout")
       .hasMessageContaining("positive");
-    assertThatThrownBy(() -> TestCommand.run(new String[] { "test", "/nonexistent" }, Duration.ofSeconds(-1)))
+    assertThatThrownBy(() -> new TestVerb(Path.of("/nonexistent"), Duration.ofSeconds(-1)))
       .isInstanceOf(IllegalArgumentException.class)
       .hasMessageContaining("forkTimeout")
       .hasMessageContaining("positive");

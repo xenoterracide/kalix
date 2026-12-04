@@ -21,7 +21,7 @@ class LockCommandIT {
   void lockWritesTheSampleProjectsLockPinningTheBomVersion() throws Exception {
     var root = SampleProjects.writeTo(this.tempDir);
 
-    var exit = Main.run(new String[] { "lock", root.toString() });
+    var exit = Main.execute("lock", root.toString());
 
     assertThat(exit).isEqualTo(ExitCode.OK.value());
     assertThat(root.resolve("kalyx.lock")).isRegularFile();

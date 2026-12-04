@@ -17,6 +17,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import picocli.CommandLine;
 
 class TestCommandIT {
 
@@ -67,10 +68,10 @@ class TestCommandIT {
   @Test
   void testRunsTheSampleWhiteboxSuite() throws IOException {
     var root = SampleProjects.writeTo(this.tempDir);
-    assertThat(Main.run(new String[] { "lock", root.toString() })).isEqualTo(ExitCode.OK.value());
-    assertThat(Main.run(new String[] { "build", root.toString() })).isEqualTo(ExitCode.OK.value());
+    assertThat(Main.execute("lock", root.toString())).isEqualTo(ExitCode.OK.value());
+    assertThat(Main.execute("build", root.toString())).isEqualTo(ExitCode.OK.value());
 
-    var exit = Main.run(new String[] { "test", root.toString() });
+    var exit = Main.execute("test", root.toString());
 
     assertThat(exit).isEqualTo(ExitCode.OK.value());
     var patch = root.resolve("out/com.example.app/test-classes/com/example/app/GreeterWhiteboxTest.class");
@@ -88,10 +89,10 @@ class TestCommandIT {
     var root = SampleProjects.writeTo(this.tempDir);
     var whitebox = root.resolve("src/com.example.app/test/java/com/example/app/GreeterWhiteboxTest.java");
     Files.writeString(whitebox, FAILING_TEST);
-    assertThat(Main.run(new String[] { "lock", root.toString() })).isEqualTo(ExitCode.OK.value());
-    assertThat(Main.run(new String[] { "build", root.toString() })).isEqualTo(ExitCode.OK.value());
+    assertThat(Main.execute("lock", root.toString())).isEqualTo(ExitCode.OK.value());
+    assertThat(Main.execute("build", root.toString())).isEqualTo(ExitCode.OK.value());
 
-    var exit = Main.run(new String[] { "test", root.toString() });
+    var exit = Main.execute("test", root.toString());
 
     assertThat(exit).isEqualTo(ExitCode.ERROR.value());
   }
@@ -101,15 +102,15 @@ class TestCommandIT {
     var root = SampleProjects.writeTo(this.tempDir);
     var whitebox = root.resolve("src/com.example.app/test/java/com/example/app/GreeterWhiteboxTest.java");
     Files.writeString(whitebox, BROKEN_TEST);
-    assertThat(Main.run(new String[] { "lock", root.toString() })).isEqualTo(ExitCode.OK.value());
-    assertThat(Main.run(new String[] { "build", root.toString() })).isEqualTo(ExitCode.OK.value());
+    assertThat(Main.execute("lock", root.toString())).isEqualTo(ExitCode.OK.value());
+    assertThat(Main.execute("build", root.toString())).isEqualTo(ExitCode.OK.value());
 
     var err = new ByteArrayOutputStream();
     var original = System.err;
     System.setErr(new PrintStream(err, true, StandardCharsets.UTF_8));
     int exit;
     try {
-      exit = Main.run(new String[] { "test", root.toString() });
+      exit = Main.execute("test", root.toString());
     } finally {
       System.setErr(original);
     }
@@ -123,15 +124,17 @@ class TestCommandIT {
     var root = SampleProjects.writeTo(this.tempDir);
     var whitebox = root.resolve("src/com.example.app/test/java/com/example/app/GreeterWhiteboxTest.java");
     Files.writeString(whitebox, HANGING_TEST);
-    assertThat(Main.run(new String[] { "lock", root.toString() })).isEqualTo(ExitCode.OK.value());
-    assertThat(Main.run(new String[] { "build", root.toString() })).isEqualTo(ExitCode.OK.value());
+    assertThat(Main.execute("lock", root.toString())).isEqualTo(ExitCode.OK.value());
+    assertThat(Main.execute("build", root.toString())).isEqualTo(ExitCode.OK.value());
 
     var err = new ByteArrayOutputStream();
     var original = System.err;
     System.setErr(new PrintStream(err, true, StandardCharsets.UTF_8));
     int exit;
     try {
-      exit = TestCommand.run(new String[] { "test", root.toString() }, Duration.ofMillis(500));
+      // the forkTimeout seam: a pre-built test verb with a tiny bound rides the full boundary
+      var verbs = new FixedTestVerb(new TestCommand(Duration.ofMillis(500)));
+      exit = Main.execute(verbs, "test", root.toString());
     } finally {
       System.setErr(original);
     }
@@ -143,14 +146,31 @@ class TestCommandIT {
   @Test
   void testRunsTheDependentSuiteWithTheSiblingObservable() throws IOException {
     var root = SampleProjects.writeSiblingsTo(this.tempDir);
-    assertThat(Main.run(new String[] { "lock", root.toString() })).isEqualTo(ExitCode.OK.value());
-    assertThat(Main.run(new String[] { "build", root.toString() })).isEqualTo(ExitCode.OK.value());
+    assertThat(Main.execute("lock", root.toString())).isEqualTo(ExitCode.OK.value());
+    assertThat(Main.execute("build", root.toString())).isEqualTo(ExitCode.OK.value());
 
-    var exit = Main.run(new String[] { "test", root.toString() });
+    var exit = Main.execute("test", root.toString());
 
     assertThat(exit).isEqualTo(ExitCode.OK.value());
     // the suite reads the dep's package-private member across the provider sibling
     var patch = root.resolve("out/com.example.dep/test-classes/com/example/dep/GreeterWhiteboxTest.class");
     assertThat(patch).isRegularFile();
+  }
+
+  private static final class FixedTestVerb implements CommandLine.IFactory {
+
+    private final TestCommand test;
+
+    FixedTestVerb(TestCommand test) {
+      this.test = test;
+    }
+
+    @Override
+    public <T> T create(Class<T> type) throws Exception {
+      if (type == TestCommand.class) {
+        return type.cast(this.test);
+      }
+      return CommandLine.defaultFactory().create(type);
+    }
   }
 }

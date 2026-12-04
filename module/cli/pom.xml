@@ -32,6 +32,10 @@ SPDX-License-Identifier: CC0-1.0
       <artifactId>kalyx-lock</artifactId>
       <version>${project.version}</version>
     </dependency>
+    <dependency>
+      <groupId>info.picocli</groupId>
+      <artifactId>picocli</artifactId>
+    </dependency>
 
     <!-- Test dependencies -->
     <dependency>

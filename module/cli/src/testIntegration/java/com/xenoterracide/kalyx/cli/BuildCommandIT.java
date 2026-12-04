@@ -19,9 +19,9 @@ class BuildCommandIT {
   @Test
   void buildCompilesTheSampleModuleIntoItsOutClassesDir() throws Exception {
     var root = SampleProjects.writeTo(this.tempDir);
-    assertThat(Main.run(new String[] { "lock", root.toString() })).isEqualTo(ExitCode.OK.value());
+    assertThat(Main.execute("lock", root.toString())).isEqualTo(ExitCode.OK.value());
 
-    var exit = Main.run(new String[] { "build", root.toString() });
+    var exit = Main.execute("build", root.toString());
 
     assertThat(exit).isEqualTo(ExitCode.OK.value());
     var classes = root.resolve("out/com.example.app/classes");
@@ -32,9 +32,9 @@ class BuildCommandIT {
   @Test
   void buildCompilesWorkspaceSiblingsInDependencyOrder() throws Exception {
     var root = SampleProjects.writeSiblingsTo(this.tempDir);
-    assertThat(Main.run(new String[] { "lock", root.toString() })).isEqualTo(ExitCode.OK.value());
+    assertThat(Main.execute("lock", root.toString())).isEqualTo(ExitCode.OK.value());
 
-    var exit = Main.run(new String[] { "build", root.toString() });
+    var exit = Main.execute("build", root.toString());
 
     assertThat(exit).isEqualTo(ExitCode.OK.value());
     assertThat(root.resolve("out/com.example.dep/classes/com/example/dep/Greeter.class")).isRegularFile();

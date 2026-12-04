@@ -12,16 +12,16 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-class BomReaderTest {
+class BomToolsTest {
 
   @TempDir
   private Path tempDir;
 
   @Test
   void readReturnsExactlyTheManagedConstraints() throws Exception {
-    var pom = Path.of(BomReaderTest.class.getResource("/bom/pom.xml").toURI());
+    var pom = Path.of(BomToolsTest.class.getResource("/bom/pom.xml").toURI());
 
-    assertThat(BomReader.read(pom)).containsExactly(
+    assertThat(BomTools.read(pom)).containsExactly(
       new BomConstraint("org.apache.commons", "commons-lang3", "3.18.0"),
       new BomConstraint("org.junit.jupiter", "junit-jupiter", "6.1.3"),
       new BomConstraint("org.junit.platform", "junit-platform-console", "6.1.3")
@@ -47,7 +47,7 @@ class BomReaderTest {
       """
     );
 
-    assertThat(BomReader.read(pom)).isEmpty();
+    assertThat(BomTools.read(pom)).isEmpty();
   }
 
   @Test
@@ -55,7 +55,7 @@ class BomReaderTest {
     var pom = this.tempDir.resolve("pom.xml");
     Files.writeString(pom, "{ not xml");
 
-    assertThatThrownBy(() -> BomReader.read(pom))
+    assertThatThrownBy(() -> BomTools.read(pom))
       .isInstanceOf(IllegalArgumentException.class)
       .hasMessageContaining(pom.toString());
   }
@@ -80,7 +80,7 @@ class BomReaderTest {
       """
     );
 
-    assertThatThrownBy(() -> BomReader.read(pom))
+    assertThatThrownBy(() -> BomTools.read(pom))
       .isInstanceOf(IllegalArgumentException.class)
       .hasMessageContaining(pom.toString())
       .hasMessageContaining("commons-lang3");
@@ -90,7 +90,7 @@ class BomReaderTest {
   void readFailsNamingTheFileWhenMissing() {
     var pom = this.tempDir.resolve("pom.xml");
 
-    assertThatThrownBy(() -> BomReader.read(pom))
+    assertThatThrownBy(() -> BomTools.read(pom))
       .isInstanceOf(IllegalArgumentException.class)
       .hasMessageContaining(pom.toString());
   }

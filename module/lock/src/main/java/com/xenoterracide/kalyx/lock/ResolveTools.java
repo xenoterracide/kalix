@@ -16,9 +16,9 @@ import java.util.Map;
 /**
  * The one jig resolve behind a lock: turns the BOM's pins into their closure's argfile.
  */
-final class JigResolver {
+final class ResolveTools {
 
-  private JigResolver() {}
+  private ResolveTools() {}
 
   /**
    * Resolves the pins' compile-time closure into an argfile.

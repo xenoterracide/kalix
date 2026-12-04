@@ -4,7 +4,7 @@
 
 package com.xenoterracide.kalyx.cli;
 
-import com.xenoterracide.kalyx.lock.Digests;
+import com.xenoterracide.kalyx.lock.DigestTools;
 import com.xenoterracide.kalyx.lock.KalyxLock;
 import com.xenoterracide.kalyx.lock.LockedArtifact;
 import java.nio.file.Path;
@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
  * The build's zero-trust gate: the project's lock must be readable, and every pinned file must
  * still digest to its pinned sha256 before anything compiles.
  */
-public final class ArtifactVerifier {
+public final class VerifyTools {
 
   private static final Pattern SEGMENT_SEPARATOR = Pattern.compile("\\.");
 
@@ -29,7 +29,7 @@ public final class ArtifactVerifier {
   /** the cache's namespace depth: {@code org.apache.commons.lang3} files live under {@code org/apache}. */
   private static final int NAMESPACE_DEPTH = 2;
 
-  private ArtifactVerifier() {}
+  private VerifyTools() {}
 
   /**
    * Reads the project's lock file, or names the fix.
@@ -77,7 +77,7 @@ public final class ArtifactVerifier {
     Objects.requireNonNull(lock, "lock");
     Objects.requireNonNull(modulesRoot, "modulesRoot");
     for (var pin : lock.artifacts()) {
-      var actual = Digests.sha256(artifactFile(modulesRoot, pin));
+      var actual = DigestTools.sha256(artifactFile(modulesRoot, pin));
       if (!actual.equals(pin.sha256())) {
         throw new IllegalStateException(
           "sha256 mismatch for " + gav(pin) + ": pinned " + pin.sha256() + ", actual " + actual

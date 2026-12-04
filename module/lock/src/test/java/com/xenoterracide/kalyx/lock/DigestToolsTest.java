@@ -13,7 +13,7 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-class DigestsTest {
+class DigestToolsTest {
 
   @TempDir
   private Path tempDir;
@@ -23,14 +23,14 @@ class DigestsTest {
     var file = this.tempDir.resolve("artifact.jar");
     Files.writeString(file, "abc");
 
-    assertThat(Digests.sha256(file))
+    assertThat(DigestTools.sha256(file))
       .isEqualTo("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
       .matches("[0-9a-f]{64}");
   }
 
   @Test
   void sha256FailsWhenTheFileIsUnreadable() {
-    assertThatThrownBy(() -> Digests.sha256(this.tempDir.resolve("no-such.jar")))
+    assertThatThrownBy(() -> DigestTools.sha256(this.tempDir.resolve("no-such.jar")))
       .isInstanceOf(UncheckedIOException.class)
       .hasMessageContaining("no-such.jar");
   }

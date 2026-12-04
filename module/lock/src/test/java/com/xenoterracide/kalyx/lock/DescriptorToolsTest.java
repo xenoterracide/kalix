@@ -7,7 +7,7 @@ package com.xenoterracide.kalyx.lock;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.xenoterracide.kalyx.lock.DescriptorReader.WorkspaceDescriptor;
+import com.xenoterracide.kalyx.lock.DescriptorTools.WorkspaceDescriptor;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -19,7 +19,7 @@ import java.util.spi.ToolProvider;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-class DescriptorReaderTest {
+class DescriptorToolsTest {
 
   @TempDir
   private Path tempDir;
@@ -28,7 +28,7 @@ class DescriptorReaderTest {
   void readReturnsFactsExcludingJavaBase() throws Exception {
     var root = this.writeModule("com.example.app", "java.logging");
 
-    var facts = DescriptorReader.read(root, List.of());
+    var facts = DescriptorTools.read(root, List.of());
 
     assertThat(facts)
       .singleElement()
@@ -42,7 +42,7 @@ class DescriptorReaderTest {
   void readExtractsRequiresOfModulesMissingFromTheBomJars() throws Exception {
     var root = this.writeModule("com.example.app", "some.unresolved.module", "another.missing.one");
 
-    var facts = DescriptorReader.read(root, List.of());
+    var facts = DescriptorTools.read(root, List.of());
 
     assertThat(facts)
       .singleElement()
@@ -56,7 +56,7 @@ class DescriptorReaderTest {
     var dep = this.compileFakeBomDep("fake.bom.dep");
     var root = this.writeModule("com.example.app", "fake.bom.dep");
 
-    var facts = DescriptorReader.read(root, List.of(dep));
+    var facts = DescriptorTools.read(root, List.of(dep));
 
     assertThat(facts)
       .singleElement()
@@ -71,7 +71,7 @@ class DescriptorReaderTest {
     writeModuleTo(root, "com.example.app", "java.logging");
     writeModuleTo(root, "com.example.util", "com.example.app");
 
-    var facts = DescriptorReader.read(root, List.of());
+    var facts = DescriptorTools.read(root, List.of());
 
     assertThat(facts).extracting(ModuleFacts::module).containsExactly("com.example.app", "com.example.util");
     assertThat(facts)
@@ -86,7 +86,7 @@ class DescriptorReaderTest {
     writeModuleTo(root, "com.example.app", "java.logging");
     writeModuleTo(root, "com.example.util", "com.example.app");
 
-    var descriptors = DescriptorReader.readWorkspace(root, List.of());
+    var descriptors = DescriptorTools.readWorkspace(root, List.of());
 
     assertThat(descriptors).extracting(WorkspaceDescriptor::dir).containsExactly("com.example.app", "com.example.util");
     assertThat(descriptors)
@@ -109,7 +109,7 @@ class DescriptorReaderTest {
       "module com.example.util {\n  requires com.example.app;\n}\n"
     );
 
-    var descriptors = DescriptorReader.readWorkspace(root, List.of());
+    var descriptors = DescriptorTools.readWorkspace(root, List.of());
 
     assertThat(descriptors).extracting(WorkspaceDescriptor::dir).containsExactly("com.example.app", "renamed");
     assertThat(descriptors)
@@ -129,14 +129,14 @@ class DescriptorReaderTest {
     Files.createDirectories(twin);
     Files.writeString(twin.resolve("module-info.java"), "module com.example.app {\n}\n");
 
-    assertThatThrownBy(() -> DescriptorReader.readWorkspace(root, List.of()))
+    assertThatThrownBy(() -> DescriptorTools.readWorkspace(root, List.of()))
       .isInstanceOf(IllegalStateException.class)
       .hasMessageContaining("two source directories declare module com.example.app");
   }
 
   @Test
   void readFailsWhenNoDescriptorsExist() {
-    assertThatThrownBy(() -> DescriptorReader.read(this.tempDir, List.of()))
+    assertThatThrownBy(() -> DescriptorTools.read(this.tempDir, List.of()))
       .isInstanceOf(IllegalStateException.class)
       .hasMessageContaining(this.tempDir.resolve("src").toString());
   }
@@ -145,7 +145,7 @@ class DescriptorReaderTest {
   void readFailsWithDiagnosticsOnABrokenDescriptor() throws Exception {
     var root = this.writeModule("com.example.app", ";; broken");
 
-    assertThatThrownBy(() -> DescriptorReader.read(root, List.of()))
+    assertThatThrownBy(() -> DescriptorTools.read(root, List.of()))
       .isInstanceOf(IllegalStateException.class)
       .hasMessageContaining("error");
   }
@@ -155,7 +155,7 @@ class DescriptorReaderTest {
     var root = this.tempDir.resolve("no-modules");
     Files.createDirectories(root.resolve("src/com.example.app/main/java"));
 
-    assertThatThrownBy(() -> DescriptorReader.read(root, List.of()))
+    assertThatThrownBy(() -> DescriptorTools.read(root, List.of()))
       .isInstanceOf(IllegalStateException.class)
       .hasMessageContaining("module-info.java");
   }
@@ -166,14 +166,14 @@ class DescriptorReaderTest {
     Files.createDirectories(source);
     Files.writeString(source.resolve("module-info.java"), "// no declaration\n");
 
-    assertThatThrownBy(() -> DescriptorReader.read(this.tempDir, List.of()))
+    assertThatThrownBy(() -> DescriptorTools.read(this.tempDir, List.of()))
       .isInstanceOf(IllegalStateException.class)
       .hasMessageContaining("no module declaration");
   }
 
   @Test
   void jarModuleNameFailsWhenTheJarCannotBeOpened() {
-    assertThatThrownBy(() -> DescriptorReader.jarModuleName(this.tempDir.resolve("no-such.jar")))
+    assertThatThrownBy(() -> DescriptorTools.jarModuleName(this.tempDir.resolve("no-such.jar")))
       .isInstanceOf(UncheckedIOException.class)
       .hasMessageContaining("no-such.jar");
   }

@@ -9,9 +9,9 @@ import java.util.Objects;
 /**
  * The CLI boundary's failure shape: one printed line, never {@code kalyx: null}.
  */
-final class Errors {
+final class ErrorTools {
 
-  private Errors() {}
+  private ErrorTools() {}
 
   /**
    * Shapes the boundary's one failure line.

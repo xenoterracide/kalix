@@ -105,8 +105,8 @@ final class TestVerb {
    * @throws UncheckedIOException when the workspace cannot be walked
    */
   void execute() {
-    var lock = ArtifactVerifier.readLock(this.root.resolve(LOCK_FILE));
-    ArtifactVerifier.verify(lock);
+    var lock = VerifyTools.readLock(this.root.resolve(LOCK_FILE));
+    VerifyTools.verify(lock);
     this.test(lock);
   }
 
@@ -393,7 +393,7 @@ final class TestVerb {
 
   /**
    * Forks the JVM binary through the bounded fork: the isolation contract — concurrent drain,
-   * timed wait, kill on timeout — is {@link Fork}'s.
+   * timed wait, kill on timeout — is {@link ForkTools}'s.
    *
    * @param args the launcher arguments after the binary
    * @param module the suite's module, naming the fork in every error
@@ -406,7 +406,7 @@ final class TestVerb {
     var command = new ArrayList<String>(args.size() + 1);
     command.add(javaBinary().toString());
     command.addAll(args);
-    Fork.run(command, module, timeout);
+    ForkTools.run(command, module, timeout);
   }
 
   private static Path javaBinary() {

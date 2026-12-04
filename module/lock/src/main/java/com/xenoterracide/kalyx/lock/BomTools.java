@@ -17,9 +17,9 @@ import org.codehaus.plexus.util.xml.pull.XmlPullParserException;
 /**
  * Reads the version constraints of a pom.xml's {@code dependencyManagement} section, ignoring the rest of the POM.
  */
-public final class BomReader {
+public final class BomTools {
 
-  private BomReader() {}
+  private BomTools() {}
 
   /**
    * Reads every managed entry of the pom.xml as a constraint.

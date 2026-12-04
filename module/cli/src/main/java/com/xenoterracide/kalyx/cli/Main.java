@@ -51,7 +51,7 @@ public final class Main {
    */
   private static int reportFailure(Exception failure, CommandLine command, CommandLine.ParseResult parse) {
     if (failure instanceof RuntimeException runtime) {
-      return Errors.report(runtime);
+      return ErrorTools.report(runtime);
     }
     // anything but a runtime failure is the parser's own malfunction: crash loudly
     throw new IllegalStateException(failure);

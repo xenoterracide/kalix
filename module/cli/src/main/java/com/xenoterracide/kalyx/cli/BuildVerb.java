@@ -4,7 +4,7 @@
 
 package com.xenoterracide.kalyx.cli;
 
-import com.xenoterracide.kalyx.lock.DescriptorReader;
+import com.xenoterracide.kalyx.lock.DescriptorTools;
 import com.xenoterracide.kalyx.lock.JigTool;
 import com.xenoterracide.kalyx.lock.KalyxLock;
 import java.io.File;
@@ -66,8 +66,8 @@ final class BuildVerb {
    * @throws UncheckedIOException when the workspace cannot be walked
    */
   void execute() {
-    var lock = ArtifactVerifier.readLock(this.root.resolve(LOCK_FILE));
-    ArtifactVerifier.verify(lock);
+    var lock = VerifyTools.readLock(this.root.resolve(LOCK_FILE));
+    VerifyTools.verify(lock);
     this.build(lock);
   }
 
@@ -146,7 +146,7 @@ final class BuildVerb {
       var byDir = new HashMap<String, WorkspaceModule>();
       workspaceModules(root).forEach(module -> byDir.put(module.name(), module));
       var compiled = new ArrayList<Path>();
-      for (var dir : CompileOrder.dependencyDirs(DescriptorReader.readWorkspace(root, List.of()))) {
+      for (var dir : CompileOrder.dependencyDirs(DescriptorTools.readWorkspace(root, List.of()))) {
         var module = Objects.requireNonNull(byDir.get(dir), "no sources for src/" + dir);
         compileModule(root, externalArgs, module, compiled, closure);
         compiled.add(root.resolve(OUT_DIR).resolve(dir).resolve(CLASSES_DIR));

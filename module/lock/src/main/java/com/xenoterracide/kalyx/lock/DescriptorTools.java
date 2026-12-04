@@ -29,7 +29,7 @@ import java.util.spi.ToolProvider;
  * Reads module descriptors: the workspace's by compiling them together, and a jar's directly
  * from its compiled {@code module-info.class}.
  */
-public final class DescriptorReader {
+public final class DescriptorTools {
 
   private static final Pattern MODULE_DECLARATION = Pattern.compile("\\b(?:open\\s+)?module\\s+([\\w.]+)");
 
@@ -43,7 +43,7 @@ public final class DescriptorReader {
 
   private static final String OUTPUT_DIR = "out";
 
-  private DescriptorReader() {}
+  private DescriptorTools() {}
 
   /**
    * Reads the descriptors of every workspace module under the canonical source layout, sorted
@@ -272,7 +272,7 @@ public final class DescriptorReader {
         .filter(Files::isDirectory)
         .map(module -> module.resolve("module-info.class"))
         .filter(Files::isRegularFile)
-        .map(DescriptorReader::readFact)
+        .map(DescriptorTools::readFact)
         .sorted(Comparator.comparing(ModuleFacts::module))
         .toList();
     }
@@ -292,7 +292,7 @@ public final class DescriptorReader {
 
   private static void deleteRecursively(Path root) throws IOException {
     try (var files = Files.walk(root)) {
-      files.sorted(Comparator.reverseOrder()).forEach(DescriptorReader::delete);
+      files.sorted(Comparator.reverseOrder()).forEach(DescriptorTools::delete);
     }
   }
 

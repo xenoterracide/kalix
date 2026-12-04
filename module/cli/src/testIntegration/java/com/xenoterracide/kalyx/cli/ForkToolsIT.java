@@ -17,7 +17,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-class ForkIT {
+class ForkToolsIT {
 
   private static final String MODULE = "com.example.app";
 
@@ -37,7 +37,7 @@ class ForkIT {
     var interrupter = Thread.ofPlatform().start(() -> interruptWhenParked(main, pidFile));
     var command = List.of(javaBinary(), "-cp", testClasses(), SleepingChild.class.getName(), pidFile.toString());
 
-    assertThatThrownBy(() -> Fork.run(command, MODULE, Duration.ofSeconds(30)))
+    assertThatThrownBy(() -> ForkTools.run(command, MODULE, Duration.ofSeconds(30)))
       .isInstanceOf(IllegalStateException.class)
       .hasMessage("interrupted while waiting for the suite fork of " + MODULE)
       .hasRootCauseInstanceOf(InterruptedException.class);
@@ -53,7 +53,7 @@ class ForkIT {
   void runFailsNamingTheBinaryWhenTheChildCannotBeForked() {
     var missing = this.tempDir.resolve("no-such-binary").toString();
 
-    assertThatThrownBy(() -> Fork.run(List.of(missing), MODULE, Duration.ofSeconds(5)))
+    assertThatThrownBy(() -> ForkTools.run(List.of(missing), MODULE, Duration.ofSeconds(5)))
       .isInstanceOf(UncheckedIOException.class)
       .hasMessage("could not fork " + missing);
   }
@@ -62,7 +62,7 @@ class ForkIT {
   void runCarriesTheWholeDrainWhenTheForkFails() {
     var command = List.of(javaBinary(), "-cp", testClasses(), ChattyChild.class.getName());
 
-    assertThatThrownBy(() -> Fork.run(command, MODULE, Duration.ofSeconds(30)))
+    assertThatThrownBy(() -> ForkTools.run(command, MODULE, Duration.ofSeconds(30)))
       .isInstanceOf(IllegalStateException.class)
       .hasMessageContaining("suite run failed (exit 1)")
       .hasMessageContaining(ChattyChild.SENTINEL);
@@ -73,7 +73,7 @@ class ForkIT {
     var command = List.of(javaBinary(), "-cp", testClasses(), LingeringChild.class.getName(), "30");
     var start = System.nanoTime();
 
-    assertThatThrownBy(() -> Fork.run(command, MODULE, Duration.ofSeconds(30)))
+    assertThatThrownBy(() -> ForkTools.run(command, MODULE, Duration.ofSeconds(30)))
       .isInstanceOf(IllegalStateException.class)
       .hasMessageContaining("did not finish within")
       .hasMessageContaining("a lingering descendant holds the output pipe");

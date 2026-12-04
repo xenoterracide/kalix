@@ -17,9 +17,9 @@ import java.util.HexFormat;
 /**
  * The engine's file digest: streams the bytes through the hash, never loading a file into heap.
  */
-public final class Digests {
+public final class DigestTools {
 
-  private Digests() {}
+  private DigestTools() {}
 
   /**
    * Digests a file to lowercase hex.

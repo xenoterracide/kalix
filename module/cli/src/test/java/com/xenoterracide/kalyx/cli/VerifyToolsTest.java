@@ -21,7 +21,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-class ArtifactVerifierTest {
+class VerifyToolsTest {
 
   @TempDir
   private Path tempDir;
@@ -32,7 +32,7 @@ class ArtifactVerifierTest {
     cachedFixture(modulesRoot, "tampered");
     var lock = new KalyxLock(List.of(pin(sha256("locked"))));
 
-    assertThatThrownBy(() -> ArtifactVerifier.verify(lock, modulesRoot))
+    assertThatThrownBy(() -> VerifyTools.verify(lock, modulesRoot))
       .isInstanceOf(IllegalStateException.class)
       .hasMessageContaining("com.example.fixture:fixture-api:1.0.0");
   }
@@ -43,13 +43,13 @@ class ArtifactVerifierTest {
     cachedFixture(modulesRoot, "locked");
     var lock = new KalyxLock(List.of(pin(sha256("locked"))));
 
-    assertThatCode(() -> ArtifactVerifier.verify(lock, modulesRoot)).doesNotThrowAnyException();
+    assertThatCode(() -> VerifyTools.verify(lock, modulesRoot)).doesNotThrowAnyException();
   }
 
   @Test
   void readLockThrowsMissingLockNamingTheFixWhenTheLockFileIsAbsent() {
-    assertThatThrownBy(() -> ArtifactVerifier.readLock(this.tempDir.resolve("kalyx.lock")))
-      .isInstanceOf(ArtifactVerifier.MissingLockException.class)
+    assertThatThrownBy(() -> VerifyTools.readLock(this.tempDir.resolve("kalyx.lock")))
+      .isInstanceOf(VerifyTools.MissingLockException.class)
       .hasMessage("kalyx.lock missing or unreadable; run lock");
   }
 
@@ -58,8 +58,8 @@ class ArtifactVerifierTest {
     var lockFile = this.tempDir.resolve("kalyx.lock");
     Files.writeString(lockFile, "not a lock");
 
-    assertThatThrownBy(() -> ArtifactVerifier.readLock(lockFile))
-      .isInstanceOf(ArtifactVerifier.MissingLockException.class)
+    assertThatThrownBy(() -> VerifyTools.readLock(lockFile))
+      .isInstanceOf(VerifyTools.MissingLockException.class)
       .hasMessage("kalyx.lock missing or unreadable; run lock");
   }
 

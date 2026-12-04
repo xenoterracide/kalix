@@ -4,7 +4,7 @@
 
 package com.xenoterracide.kalyx.cli;
 
-import com.xenoterracide.kalyx.lock.DescriptorReader.WorkspaceDescriptor;
+import com.xenoterracide.kalyx.lock.DescriptorTools.WorkspaceDescriptor;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;

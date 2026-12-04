@@ -7,7 +7,7 @@ package com.xenoterracide.kalyx.cli;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.xenoterracide.kalyx.lock.DescriptorReader.WorkspaceDescriptor;
+import com.xenoterracide.kalyx.lock.DescriptorTools.WorkspaceDescriptor;
 import com.xenoterracide.kalyx.lock.ModuleFacts;
 import java.nio.file.Path;
 import java.util.List;

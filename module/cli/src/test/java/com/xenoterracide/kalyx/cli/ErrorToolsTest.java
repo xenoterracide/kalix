@@ -8,15 +8,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 
-class ErrorsTest {
+class ErrorToolsTest {
 
   @Test
   void linePrefixesTheFailuresMessageWithKalyx() {
-    assertThat(Errors.line(new IllegalStateException("the suite failed"))).isEqualTo("kalyx: the suite failed");
+    assertThat(ErrorTools.line(new IllegalStateException("the suite failed"))).isEqualTo("kalyx: the suite failed");
   }
 
   @Test
   void lineFallsBackToTheClassNameWhenTheMessageIsNull() {
-    assertThat(Errors.line(new IllegalStateException())).isEqualTo("kalyx: IllegalStateException");
+    assertThat(ErrorTools.line(new IllegalStateException())).isEqualTo("kalyx: IllegalStateException");
   }
 }

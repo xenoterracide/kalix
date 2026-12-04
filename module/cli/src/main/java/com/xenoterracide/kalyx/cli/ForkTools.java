@@ -16,12 +16,12 @@ import java.util.concurrent.atomic.AtomicReference;
  * child that fills the pipe buffer and wedges cannot deadlock the parent — untrusted suite
  * code can never hang the verb, not even by dying while a descendant inherits the pipe.
  */
-final class Fork {
+final class ForkTools {
 
   /** how long the parent waits for the output reader after killing a wedged fork. */
   private static final Duration READER_JOIN_BOUND = Duration.ofSeconds(5);
 
-  private Fork() {}
+  private ForkTools() {}
 
   /**
    * Runs the command in a fresh JVM and waits, bounded, for its exit.

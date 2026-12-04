@@ -50,12 +50,12 @@ public final class LockGenerator {
   public KalyxLock generate(Path projectRoot, Path bomPom) {
     Objects.requireNonNull(projectRoot, "projectRoot");
     Objects.requireNonNull(bomPom, "bomPom");
-    var constraints = BomReader.read(bomPom);
+    var constraints = BomTools.read(bomPom);
     var jig = JigTool.locate();
     var pins = pinModules(jig, constraints);
-    var argfile = pins.isEmpty() ? Argfile.empty() : JigResolver.resolve(jig, pins);
+    var argfile = pins.isEmpty() ? Argfile.empty() : ResolveTools.resolve(jig, pins);
     var bom = bomModules(jig, pins, argfile);
-    var descriptors = DescriptorReader.read(projectRoot, bom.jars());
+    var descriptors = DescriptorTools.read(projectRoot, bom.jars());
     checkBomCoverage(descriptors, bom.gavs());
     return new KalyxLock(closure(jig, argfile.modulePath()));
   }
@@ -144,7 +144,7 @@ public final class LockGenerator {
           gav.group(),
           gav.artifact(),
           gav.version(),
-          Digests.sha256(jar),
+          DigestTools.sha256(jar),
           "",
           AdvisoryState.OK
         )
@@ -154,7 +154,7 @@ public final class LockGenerator {
   }
 
   private static String moduleName(JigTool jig, Path jar, BomConstraint gav) {
-    var fromJar = DescriptorReader.jarModuleName(jar);
+    var fromJar = DescriptorTools.jarModuleName(jar);
     if (fromJar.isPresent()) {
       return fromJar.get();
     }

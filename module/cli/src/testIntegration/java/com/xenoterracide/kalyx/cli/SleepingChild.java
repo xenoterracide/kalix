@@ -1,0 +1,27 @@
+// SPDX-FileCopyrightText: Copyright © 2026 Caleb Cushing
+//
+// SPDX-License-Identifier: PolyForm-Small-Business-1.0.0 OR PolyForm-Noncommercial-1.0.0
+
+package com.xenoterracide.kalyx.cli;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+
+/**
+ * The fork tests' parked child: writes its pid, then sleeps a bounded time — any child the
+ * interrupt test fails to kill still reaps itself.
+ */
+final class SleepingChild {
+
+  private SleepingChild() {}
+
+  // CHECKSTYLE.OFF: UncommentedMain
+  // the fork tests need a child to interrupt: this class exists to be run, not debugged
+  public static void main(String[] args) throws IOException, InterruptedException {
+    Files.writeString(Path.of(args[0]), Long.toString(ProcessHandle.current().pid()));
+    Thread.sleep(Duration.ofSeconds(30));
+  }
+  // CHECKSTYLE.ON: UncommentedMain
+}

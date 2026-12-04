@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * Generates a project's {@code kalyx.lock} from its BOM.
@@ -31,17 +32,19 @@ public final class LockGenerator {
    * Generates the lock of a project from its BOM constraints, writing nothing.
    *
    * <p>Every BOM entry is resolved to its module and jar, and the workspace descriptors are
-   * compiled against those jars to learn what each module requires; a required module with no
-   * BOM entry fails the generation naming the module. The pins cover the compile-time closure of
-   * the BOM entries: each closure jar's true coordinates are read from its cache POM's
-   * {@code <origin>} purl, and every pin is sha256-digested, product-scoped, advisory-OK, and
-   * unsigned. The caller owns the lock file.</p>
+   * compiled against those jars to learn what each module requires; a required module that
+   * neither the BOM, the JDK, nor the workspace provides fails the generation naming the module.
+   * The pins cover the compile-time closure of the BOM entries: each closure jar's true
+   * coordinates are read from its cache POM's {@code <origin>} purl, and every pin is
+   * sha256-digested, product-scoped, advisory-OK, and unsigned. The caller owns the lock
+   * file.</p>
    *
    * @param projectRoot the project root holding {@code src/<module>/main/java/module-info.java}
    * @param bomPom the BOM pom.xml whose {@code dependencyManagement} pins the closure
    * @return the generated lock
    * @throws IllegalStateException when a BOM entry cannot be resolved or mapped, a descriptor
-   *         requires a module with no BOM constraint, or the closure cannot be extracted
+   *         requires a module the BOM, JDK, and workspace all fail to provide, or the closure
+   *         cannot be extracted
    * @throws UncheckedIOException when the engine's working files cannot be read or written
    */
   public KalyxLock generate(Path projectRoot, Path bomPom) {
@@ -101,19 +104,23 @@ public final class LockGenerator {
   }
 
   /**
-   * Fails naming every module a descriptor requires that neither the BOM nor the JDK provides.
+   * Fails naming every module a descriptor requires that neither the BOM, the JDK, nor the
+   * workspace provides.
    *
    * <p>The BOM constrains external artifacts; JDK system modules carry no GAV and are satisfied
-   * by the toolchain, so a required system module is exempt.</p>
+   * by the toolchain, and a required workspace module is satisfied by the workspace itself: the
+   * descriptors compile together, so the workspace provides it and it carries no GAV to
+   * constrain.</p>
    *
    * @param descriptors the workspace's descriptor facts
    * @param gavs the modules the BOM pins, module name to its constraint
    * @throws IllegalStateException naming the first required module with no BOM constraint
    */
   static void checkBomCoverage(List<ModuleFacts> descriptors, Map<String, BomConstraint> gavs) {
+    var workspace = descriptors.stream().map(ModuleFacts::module).collect(Collectors.toSet());
     for (var facts : descriptors) {
       for (var required : facts.requires()) {
-        if (!gavs.containsKey(required) && !isSystemModule(required)) {
+        if (!gavs.containsKey(required) && !workspace.contains(required) && !isSystemModule(required)) {
           throw new IllegalStateException(
             "module " + required + " is required by " + facts.module() + " but has no BOM constraint"
           );

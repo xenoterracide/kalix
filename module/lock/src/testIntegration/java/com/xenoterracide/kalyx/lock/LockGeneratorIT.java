@@ -94,4 +94,16 @@ class LockGeneratorIT {
     assertThat(lock.find("product", "org.apache.commons.lang3")).isPresent();
     assertThat(lock.find("product", "java.logging")).isEmpty();
   }
+
+  @Test
+  void locksCleanWhenAModuleRequiresAWorkspaceSibling() throws Exception {
+    var root = SampleProjects.writeSiblingsTo(this.tempDir);
+
+    var lock = new LockGenerator().generate(root, root.resolve(".config/klx/pom.xml"));
+
+    // externals-only pinning unchanged: the workspace compiles the sibling, so it carries no GAV
+    assertThat(lock.find("product", "com.example.provider")).isEmpty();
+    assertThat(lock.find("product", "org.apache.commons.lang3")).isPresent();
+    assertThat(lock.find("product", "org.junit.jupiter")).isPresent();
+  }
 }

@@ -9,7 +9,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Materializes the Canonical Sample Project the integration tests lock and build.
+ * Materializes the Canonical and Sibling Sample Projects the integration tests lock, build, and
+ * test.
  */
 public final class SampleProjects {
 
@@ -73,6 +74,54 @@ public final class SampleProjects {
   }
   """;
 
+  private static final String DEP_MODULE_INFO = """
+  module com.example.dep {
+    requires com.example.provider;
+  }
+  """;
+
+  private static final String PROVIDER_MODULE_INFO = """
+  module com.example.provider {
+    exports com.example.provider;
+  }
+  """;
+
+  private static final String PROVIDER_TEXT = """
+  package com.example.provider;
+
+  public class Text {
+    public static String message() {
+      return "hello from the provider";
+    }
+  }
+  """;
+
+  private static final String DEP_GREETER = """
+  package com.example.dep;
+
+  import com.example.provider.Text;
+
+  class Greeter {
+    String greet() {
+      return Text.message();
+    }
+  }
+  """;
+
+  private static final String DEP_WHITEBOX_TEST = """
+  package com.example.dep;
+
+  import org.junit.jupiter.api.Test;
+  import static org.junit.jupiter.api.Assertions.assertEquals;
+
+  class GreeterWhiteboxTest {
+    @Test
+    void readsPackagePrivateAcrossTheSibling() {
+      assertEquals("hello from the provider", new Greeter().greet());
+    }
+  }
+  """;
+
   private SampleProjects() {}
 
   /**
@@ -94,6 +143,32 @@ public final class SampleProjects {
       root.resolve("src/com.example.app/test/java/com/example/app/GreeterWhiteboxTest.java"),
       WHITEBOX_TEST
     );
+    return root;
+  }
+
+  /**
+   * Writes the Sibling Sample Project's files, without a {@code kalyx.lock}: a dependent whose
+   * directory sorts before its provider's, so an alphabetical compile order cannot build it.
+   *
+   * @param dir the directory the project is written into
+   * @return the project root, {@code dir} itself
+   * @throws IOException when the files cannot be written
+   */
+  public static Path writeSiblingsTo(Path dir) throws IOException {
+    var root = dir.toAbsolutePath().normalize();
+    Files.createDirectories(root.resolve(".config/klx"));
+    Files.writeString(root.resolve(".config/klx/pom.xml"), BOM_POM);
+    Files.createDirectories(root.resolve("src/com.example.dep/main/java/com/example/dep"));
+    Files.writeString(root.resolve("src/com.example.dep/main/java/module-info.java"), DEP_MODULE_INFO);
+    Files.writeString(root.resolve("src/com.example.dep/main/java/com/example/dep/Greeter.java"), DEP_GREETER);
+    Files.createDirectories(root.resolve("src/com.example.dep/test/java/com/example/dep"));
+    Files.writeString(
+      root.resolve("src/com.example.dep/test/java/com/example/dep/GreeterWhiteboxTest.java"),
+      DEP_WHITEBOX_TEST
+    );
+    Files.createDirectories(root.resolve("src/com.example.provider/main/java/com/example/provider"));
+    Files.writeString(root.resolve("src/com.example.provider/main/java/module-info.java"), PROVIDER_MODULE_INFO);
+    Files.writeString(root.resolve("src/com.example.provider/main/java/com/example/provider/Text.java"), PROVIDER_TEXT);
     return root;
   }
 }

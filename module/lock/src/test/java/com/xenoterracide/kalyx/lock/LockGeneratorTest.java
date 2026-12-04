@@ -54,6 +54,16 @@ class LockGeneratorTest {
   }
 
   @Test
+  void coverageCheckExemptsWorkspaceSiblings() {
+    var facts = List.of(
+      new ModuleFacts("com.example.provider", List.of()),
+      new ModuleFacts("com.example.dep", List.of("com.example.provider"))
+    );
+
+    assertThatCode(() -> LockGenerator.checkBomCoverage(facts, Map.of())).doesNotThrowAnyException();
+  }
+
+  @Test
   void cachedGavReadsTheOriginPurlOfTheSiblingPom() throws Exception {
     var jar = this.tempDir.resolve("org.junit.jupiter-6.1.3.jar");
     Files.writeString(

@@ -32,7 +32,7 @@ module com.example.app {
 }
 ```
 
-Kalyx maps module names to Maven coordinates, resolving versions via lock file.
+Kalyx maps each BOM coordinate to its module name, resolving versions via the lock file.
 
 ### The Reality
 

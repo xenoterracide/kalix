@@ -17,6 +17,19 @@ from the old surface is the discipline: atomic verbs, no task chaining,
 reserved names that error. The `klx` binary, its wrapper, and its plugin verbs
 are gone (see [What is gone](#what-is-gone)).
 
+## The parser is picocli
+
+The rim is [picocli](https://picocli.info) — `info.picocli`, a compile
+dependency of the cli module alone; the lock module never sees it. Each verb
+is two types: a `@Command` adapter whose `@Parameters` field the parser
+injects — the one mutable field the codebase tolerates — and an immutable
+core that takes its inputs by constructor and imports no picocli. `Main`
+builds the `CommandLine` and installs one handler: a verb's failure is one
+printed `kalyx: ` line, exit 1, and a grammar violation is picocli's own
+usage, exit 2. The grammar is unchanged: `run <lock|build|test> <project-root>`,
+no options, no `--help`, no `--version`. The exit codes stay 0, 1, and 2,
+with 3 reserved.
+
 ## No task chaining
 
 Every invocation is one verb: the first word names the verb, the second is the
@@ -33,8 +46,18 @@ ephemeral CI starts fresh and needs no clean step.
 ## The verbs that ship
 
 ```
-usage: run <lock|build|test> <project-root>
+Missing required subcommand
+Usage: run [COMMAND]
+Commands:
+  lock   generate the project's kalyx.lock from its BOM
+  build  verify the lock and compile every module into out/
+  test   run each module's whitebox suite in a forked JVM
 ```
+
+The block above is what the binary prints for a bare `run`, byte for byte:
+picocli's own usage, on standard error, exit 2. A verb missing its root
+prints `Missing required parameter: '<project-root>'` and the verb's own
+usage block.
 
 | Verb        | Purpose                                                          |
 | ----------- | ---------------------------------------------------------------- |
@@ -127,7 +150,7 @@ surprising behavior.
 
 ### The rest of the planned surface
 
-- `run fetch` — offline cache priming; v0 integration tests resolve online.
+- `run fetch` — primes the resolution cache for offline builds; v0 integration tests resolve online.
 - `run lock --check` — stale locks fail CI, part of the Renovate–CI loop.
 - The launcher shim and the `packageManager` pin — Node-style engine pinning,
   no per-repo wrapper files.

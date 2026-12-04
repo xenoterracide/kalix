@@ -68,8 +68,11 @@ exit codes are fixed: 0 ok, 1 error, 2 usage, 3 reserved.
   `--add-opens`. The production descriptor never mentions a test framework,
   and the fork's command carries no engine code.
 
-`jig` itself is never a compile-time dependency of the engine: it runs
-in-process through its public ToolProvider over a private module layer.
+`jig` is a compile-time dependency of the engine: the engine requires the
+tool module and locates its ToolProvider through the standard ServiceLoader
+in its own layer. Its exported API covers no engine seam — the resolve, the
+GAV lookup, and the origin cache read stay on the provider's command
+surface.
 
 ## What survives
 
@@ -84,7 +87,7 @@ in-process through its public ToolProvider over a private module layer.
 
 ## Later plans — never read as present
 
-`run fetch` (offline cache priming), `run lock --check` with the
+`run fetch` (primes the resolution cache for offline builds), `run lock --check` with the
 Renovate–CI loop, blackbox and integration suites, the launcher shim and the
 `packageManager` pin, containers, advisories on OSV, PGP enforcement,
 self-hosting. Each lands with its phase; until then no spec may state it as

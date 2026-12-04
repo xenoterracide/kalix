@@ -300,8 +300,53 @@ class MainTest {
     assertThat(err.toString(StandardCharsets.UTF_8)).contains("kalyx: could not read ");
   }
 
+  @Test
+  void runBuildsTwoModulesWhoseDependentSortsFirst() throws IOException {
+    var root = this.tempDir.resolve("jdk-only-siblings");
+    writeModule(root, "com.example.dep", List.of("com.example.provider"));
+    writeModule(root, "com.example.provider", List.of());
+    writeLock(root, new KalyxLock(List.of()));
+
+    var exit = Main.run(new String[] { "build", root.toString() });
+
+    assertThat(exit).isEqualTo(0);
+    assertThat(root.resolve("out/com.example.dep/classes/module-info.class")).isRegularFile();
+    assertThat(root.resolve("out/com.example.provider/classes/module-info.class")).isRegularFile();
+  }
+
+  @Test
+  void runFailsWhenTheWorkspaceRequiresCycle() throws IOException {
+    var root = this.tempDir.resolve("cycle");
+    writeModule(root, "com.example.alpha", List.of("com.example.beta"));
+    writeModule(root, "com.example.beta", List.of("com.example.alpha"));
+    writeLock(root, new KalyxLock(List.of()));
+    var err = new ByteArrayOutputStream();
+    var original = System.err;
+    int exit;
+    try {
+      System.setErr(new PrintStream(err, true, StandardCharsets.UTF_8));
+      exit = Main.run(new String[] { "build", root.toString() });
+    } finally {
+      System.setErr(original);
+    }
+
+    // the descriptor compile rejects the cycle before the order sort runs
+    assertThat(exit).isEqualTo(1);
+    assertThat(err.toString(StandardCharsets.UTF_8)).contains("kalyx: ").contains("cyclic dependence");
+  }
+
   private static void writeLock(Path root, KalyxLock lock) {
     lock.write(root.resolve("kalyx.lock"));
+  }
+
+  private static void writeModule(Path root, String module, List<String> requires) throws IOException {
+    var source = root.resolve("src").resolve(module).resolve("main/java");
+    Files.createDirectories(source);
+    var directives = new StringBuilder();
+    for (var required : requires) {
+      directives.append("  requires ").append(required).append(";\n");
+    }
+    Files.writeString(source.resolve("module-info.java"), "module " + module + " {\n" + directives + "}\n");
   }
 
   private static void writeJdkOnlyProject(Path root) throws IOException {

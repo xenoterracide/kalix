@@ -119,8 +119,9 @@ public final class TestCommand {
   private static void test(Path root, KalyxLock lock, Duration forkTimeout) {
     var argfile = lock.artifacts().isEmpty() ? null : BuildCommand.resolve(lock);
     try {
-      for (var dir : workspaceModules(root)) {
-        runSuite(root, lock, argfile, dir, forkTimeout);
+      var dirs = workspaceModules(root);
+      for (var dir : dirs) {
+        runSuite(root, lock, argfile, dir, siblingClasses(root, dirs, dir), forkTimeout);
       }
     } catch (IOException e) {
       throw new UncheckedIOException("could not test the workspace of " + root, e);
@@ -132,6 +133,25 @@ public final class TestCommand {
   }
 
   /**
+   * The module's compiled workspace siblings' output directories: the existing
+   * {@code out/<dir>/classes} entries only, so a sibling the build never produced surfaces as
+   * the launcher's own module-not-found.
+   *
+   * @param root the project root
+   * @param dirs the workspace's module directory names
+   * @param dir the suite's own module directory, excluded
+   * @return the sibling output directories that exist
+   */
+  private static List<Path> siblingClasses(Path root, List<String> dirs, String dir) {
+    return dirs
+      .stream()
+      .filter(other -> !other.equals(dir))
+      .map(other -> root.resolve(OUT_DIR).resolve(other).resolve(CLASSES_DIR))
+      .filter(Files::isDirectory)
+      .toList();
+  }
+
+  /**
    * Runs one module's default suite: re-read the built descriptor, patch-compile the suite into
    * the module, fork the tool module against the patched module.
    *
@@ -139,6 +159,7 @@ public final class TestCommand {
    * @param lock the project's verified lock
    * @param argfile jig's compile-time argfile, or null when the lock pins no artifacts
    * @param dir the module's source directory name under {@code src}
+   * @param siblings the module's compiled workspace siblings' output directories
    * @param forkTimeout the bound on the suite fork's lifetime
    * @throws IOException when the suite's sources cannot be walked
    * @throws IllegalStateException when the module was never built, pins no framework, or its
@@ -149,6 +170,7 @@ public final class TestCommand {
     KalyxLock lock,
     @Nullable Path argfile,
     String dir,
+    List<Path> siblings,
     Duration forkTimeout
   ) throws IOException {
     var facts = facts(root, dir);
@@ -165,7 +187,7 @@ public final class TestCommand {
     }
     var built = root.resolve(OUT_DIR).resolve(dir).resolve(CLASSES_DIR);
     var testClasses = root.resolve(OUT_DIR).resolve(dir).resolve(TEST_CLASSES_DIR);
-    var run = new SuiteRun(facts.module(), built, testClasses, argfile, closure(argfile));
+    var run = new SuiteRun(facts.module(), built, testClasses, argfile, Closure.of(argfile), siblings);
     patchCompile(run, patchSet, sources, suite);
     fork(run, sources, suite, patchSet, forkTimeout);
   }
@@ -266,8 +288,8 @@ public final class TestCommand {
 
   /**
    * Patch-compiles a suite into its module, in-process: the module is observable through its
-   * built classes on the module path, the test sources are listed as inputs, and the suite's
-   * reads widen what javac lets the patched sources see.
+   * built classes on the module path alongside its compiled siblings' outputs, the test sources
+   * are listed as inputs, and the suite's reads widen what javac lets the patched sources see.
    *
    * @param run the suite's fork context
    * @param patchSet the suite's test source root
@@ -279,7 +301,7 @@ public final class TestCommand {
     var args = new ArrayList<String>();
     args.add("@" + run.argfile());
     args.add(MODULE_PATH_OPTION);
-    args.add(run.closure().modulePath() + File.pathSeparator + run.built());
+    args.add(modulePath(run));
     args.add("--patch-module");
     args.add(run.module() + VALUE_SEPARATOR + patchSet);
     if (!suite.reads().isEmpty()) {
@@ -294,8 +316,9 @@ public final class TestCommand {
   }
 
   /**
-   * Forks {@code java} to run the suite: the tool module's launcher executes the patched module,
-   * and a nonzero exit — a failed or aborted suite — fails the verb carrying the fork's output.
+   * Forks {@code java} to run the suite: the tool module's launcher executes the patched module
+   * with its compiled siblings observable on the module path, and a nonzero exit — a failed or
+   * aborted suite — fails the verb carrying the fork's output.
    *
    * @param run the suite's fork context
    * @param sources the suite's test sources
@@ -309,7 +332,7 @@ public final class TestCommand {
     var args = new ArrayList<String>();
     args.add("@" + run.argfile());
     args.add(MODULE_PATH_OPTION);
-    args.add(run.closure().modulePath() + File.pathSeparator + run.built());
+    args.add(modulePath(run));
     args.add(ADD_MODULES_OPTION);
     args.add(run.closure().addModules() + MODULE_SEPARATOR + run.module());
     args.add("--patch-module");
@@ -329,6 +352,21 @@ public final class TestCommand {
     args.add("--select-module");
     args.add(run.module());
     runJava(args, run.module(), forkTimeout);
+  }
+
+  /**
+   * The suite's full module path: the closure's jars, the module's built classes, and its
+   * compiled siblings' outputs.
+   *
+   * @param run the suite's fork context
+   * @return the module path the patch compile and the fork share
+   */
+  private static String modulePath(SuiteRun run) {
+    var entries = new ArrayList<String>();
+    entries.add(run.closure().modulePath());
+    entries.add(run.built().toString());
+    run.siblings().forEach(sibling -> entries.add(sibling.toString()));
+    return String.join(File.pathSeparator, entries);
   }
 
   /**
@@ -379,31 +417,6 @@ public final class TestCommand {
     Fork.run(command, module, timeout);
   }
 
-  /**
-   * Restates the argfile's two values: the closure's module path and the resolve's root modules.
-   *
-   * @param argfile the argfile jig wrote
-   * @return the argfile's raw {@code --module-path} and {@code --add-modules} values
-   * @throws IllegalStateException when the argfile lacks an option or its value
-   * @throws UncheckedIOException when the argfile cannot be read
-   */
-  private static Closure closure(Path argfile) {
-    try {
-      var lines = Files.readAllLines(argfile);
-      return new Closure(value(lines, MODULE_PATH_OPTION, argfile), value(lines, ADD_MODULES_OPTION, argfile));
-    } catch (IOException e) {
-      throw new UncheckedIOException("could not read the argfile " + argfile, e);
-    }
-  }
-
-  private static String value(List<String> lines, String option, Path file) {
-    var index = lines.indexOf(option);
-    if (index < 0 || index + 1 >= lines.size()) {
-      throw new IllegalStateException("argfile " + file + " lacks " + option + " or its value");
-    }
-    return lines.get(index + 1);
-  }
-
   private static Path javaBinary() {
     var home = Objects.requireNonNull(System.getProperty("java.home"), "no java.home property");
     return Path.of(home).resolve("bin").resolve(JAVA_BIN);
@@ -425,14 +438,14 @@ public final class TestCommand {
    * @param testClasses the suite's compiled classes, the runtime patch
    * @param argfile jig's compile-time argfile, restated by both commands
    * @param closure the argfile's module path and root modules, restated by the fork
+   * @param siblings the compiled workspace siblings' output directories, module-path entries
    */
-  private record SuiteRun(String module, Path built, Path testClasses, Path argfile, Closure closure) {}
-
-  /**
-   * The argfile's two restated values, exactly as jig wrote them.
-   *
-   * @param modulePath the closure's module path
-   * @param addModules the resolve's root modules
-   */
-  private record Closure(String modulePath, String addModules) {}
+  private record SuiteRun(
+    String module,
+    Path built,
+    Path testClasses,
+    Path argfile,
+    Closure closure,
+    List<Path> siblings
+  ) {}
 }

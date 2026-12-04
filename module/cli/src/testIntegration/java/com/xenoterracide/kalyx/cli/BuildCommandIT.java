@@ -28,4 +28,16 @@ class BuildCommandIT {
     assertThat(classes.resolve("com/example/app/Greeter.class")).isRegularFile();
     assertThat(classes.resolve("module-info.class")).isRegularFile();
   }
+
+  @Test
+  void buildCompilesWorkspaceSiblingsInDependencyOrder() throws Exception {
+    var root = SampleProjects.writeSiblingsTo(this.tempDir);
+    assertThat(Main.run(new String[] { "lock", root.toString() })).isEqualTo(ExitCode.OK.value());
+
+    var exit = Main.run(new String[] { "build", root.toString() });
+
+    assertThat(exit).isEqualTo(ExitCode.OK.value());
+    assertThat(root.resolve("out/com.example.dep/classes/com/example/dep/Greeter.class")).isRegularFile();
+    assertThat(root.resolve("out/com.example.provider/classes/com/example/provider/Text.class")).isRegularFile();
+  }
 }

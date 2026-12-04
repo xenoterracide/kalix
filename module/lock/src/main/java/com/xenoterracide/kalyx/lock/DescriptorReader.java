@@ -15,6 +15,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
@@ -45,7 +46,8 @@ public final class DescriptorReader {
   private DescriptorReader() {}
 
   /**
-   * Reads the descriptors of every workspace module under the canonical source layout.
+   * Reads the descriptors of every workspace module under the canonical source layout, sorted
+   * by module name.
    *
    * <p>The {@code module-info.java} files are compiled together via the {@code javac} tool, with
    * the BOM jars as the external module path. A module that is required but observable nowhere
@@ -56,21 +58,48 @@ public final class DescriptorReader {
    * @param projectRoot the project root holding {@code src/<module>/main/java/module-info.java}
    * @param bomJars the BOM entry jars, used as the compile's external module path
    * @return one record per workspace module, sorted by module name
-   * @throws IllegalStateException when the workspace declares no modules or the compile fails
+   * @throws IllegalStateException when the workspace declares no modules, two directories
+   *         declare the same module, or the compile fails
    * @throws UncheckedIOException when the descriptors cannot be read or written
    */
   public static List<ModuleFacts> read(Path projectRoot, List<Path> bomJars) {
+    return readWorkspace(projectRoot, bomJars)
+      .stream()
+      .map(WorkspaceDescriptor::facts)
+      .sorted(Comparator.comparing(ModuleFacts::module))
+      .toList();
+  }
+
+  /**
+   * Reads the descriptors of every workspace module under the canonical source layout, keyed
+   * by the directory each descriptor lives in.
+   *
+   * <p>Each descriptor is compiled with the shape {@link #read} uses: together via the
+   * {@code javac} tool, the BOM jars as the external module path, and unobservable requires
+   * stubbed. The compile's module source path maps each declared module to that module's own
+   * source root, so the association comes from the declared module, never from assuming the
+   * directory is named after it.</p>
+   *
+   * @param projectRoot the project root holding {@code src/<dir>/main/java/module-info.java}
+   * @param bomJars the BOM entry jars, used as the compile's external module path
+   * @return one record per workspace module, sorted by directory name, carrying the compiled
+   *         descriptor's facts
+   * @throws IllegalStateException when the workspace declares no modules, two directories
+   *         declare the same module, or the compile fails
+   * @throws UncheckedIOException when the descriptors cannot be read or written
+   */
+  public static List<WorkspaceDescriptor> readWorkspace(Path projectRoot, List<Path> bomJars) {
     Objects.requireNonNull(projectRoot, "projectRoot");
     Objects.requireNonNull(bomJars, "bomJars");
     try {
-      var sources = findDescriptorFiles(projectRoot);
+      var scanned = findAndScan(projectRoot);
       var workspace = Files.createTempDirectory("kalyx-descriptors-");
       try {
         var output = workspace.resolve(OUTPUT_DIR);
         Files.createDirectories(output);
-        var stubs = writeStubs(unobservableRequires(scanAll(sources), bomJars), workspace.resolve("stubs"));
-        compileDescriptors(projectRoot, sources, externalModules(bomJars, stubs), output);
-        return readFacts(output);
+        var stubs = writeStubs(unobservableRequires(scanned, bomJars), workspace.resolve("stubs"));
+        compileDescriptors(scanned, externalModules(bomJars, stubs), output);
+        return workspaceFacts(scanned, readFacts(output));
       } finally {
         deleteRecursively(workspace);
       }
@@ -79,36 +108,45 @@ public final class DescriptorReader {
     }
   }
 
-  private static List<Path> findDescriptorFiles(Path projectRoot) throws IOException {
+  private static List<WorkspaceDescriptor> findAndScan(Path projectRoot) throws IOException {
     var src = projectRoot.resolve("src");
     if (!Files.isDirectory(src)) {
       throw new IllegalStateException("no src directory at " + src + ": no workspace modules to read");
     }
-    var descriptors = new ArrayList<Path>();
+    List<Path> dirs;
     try (var modules = Files.list(src)) {
-      modules.forEach(module -> {
-        var descriptor = module.resolve("main/java/module-info.java");
-        if (Files.isRegularFile(descriptor)) {
-          descriptors.add(descriptor);
-        }
-      });
+      dirs = modules.toList();
     }
-    if (descriptors.isEmpty()) {
+    var scanned = new ArrayList<WorkspaceDescriptor>();
+    var seen = new LinkedHashSet<String>();
+    for (var dir : dirs) {
+      scanDescriptor(dir, scanned, seen);
+    }
+    if (scanned.isEmpty()) {
       throw new IllegalStateException("no module-info.java under " + src.resolve("*/main/java"));
     }
-    descriptors.sort(Comparator.naturalOrder());
-    return descriptors;
+    return scanned.stream().sorted(Comparator.comparing(WorkspaceDescriptor::dir)).toList();
   }
 
-  private static List<SourceFacts> scanAll(List<Path> sources) throws IOException {
-    var facts = new ArrayList<SourceFacts>(sources.size());
-    for (var source : sources) {
-      facts.add(scan(source));
+  private static void scanDescriptor(Path dir, List<WorkspaceDescriptor> scanned, Set<String> seen) throws IOException {
+    var descriptor = dir.resolve("main/java/module-info.java");
+    if (!Files.isRegularFile(descriptor)) {
+      return;
     }
-    return facts;
+    var facts = scan(descriptor);
+    // two directories declaring one module would collide at the compile's module keys
+    if (!seen.add(facts.module())) {
+      throw new IllegalStateException("two source directories declare module " + facts.module());
+    }
+    scanned.add(new WorkspaceDescriptor(nameOf(dir), descriptor, facts));
   }
 
-  private static SourceFacts scan(Path source) throws IOException {
+  private static String nameOf(Path dir) {
+    var name = dir.getFileName();
+    return Objects.requireNonNull(name, "no name on " + dir + ": not a workspace module").toString();
+  }
+
+  private static ModuleFacts scan(Path source) throws IOException {
     var text = stripComments(Files.readString(source));
     var declaration = MODULE_DECLARATION.matcher(text);
     if (!declaration.find()) {
@@ -119,14 +157,14 @@ public final class DescriptorReader {
     while (directive.find()) {
       requires.add(directive.group(1));
     }
-    return new SourceFacts(declaration.group(1), List.copyOf(requires));
+    return new ModuleFacts(declaration.group(1), List.copyOf(requires));
   }
 
   private static String stripComments(String source) {
     return LINE_COMMENTS.matcher(BLOCK_COMMENTS.matcher(source).replaceAll(" ")).replaceAll(" ");
   }
 
-  private static Set<String> unobservableRequires(List<SourceFacts> sources, List<Path> bomJars) {
+  private static Set<String> unobservableRequires(List<WorkspaceDescriptor> sources, List<Path> bomJars) {
     var observable = new LinkedHashSet<String>();
     ModuleFinder.of(bomJars.toArray(Path[]::new))
       .findAll()
@@ -134,14 +172,17 @@ public final class DescriptorReader {
     ModuleFinder.ofSystem()
       .findAll()
       .forEach(reference -> observable.add(reference.descriptor().name()));
-    sources.forEach(facts -> observable.add(facts.module()));
+    sources.forEach(facts -> observable.add(facts.facts().module()));
     var missing = new LinkedHashSet<String>();
     sources.forEach(facts ->
-      facts.requires().forEach(required -> {
-        if (!observable.contains(required)) {
-          missing.add(required);
-        }
-      })
+      facts
+        .facts()
+        .requires()
+        .forEach(required -> {
+          if (!observable.contains(required)) {
+            missing.add(required);
+          }
+        })
     );
     return missing;
   }
@@ -175,22 +216,23 @@ public final class DescriptorReader {
     return entries;
   }
 
-  private static void compileDescriptors(
-    Path projectRoot,
-    List<Path> sources,
-    List<Path> externalModules,
-    Path output
-  ) {
+  private static void compileDescriptors(List<WorkspaceDescriptor> scanned, List<Path> externalModules, Path output) {
     var args = new ArrayList<String>();
-    args.add("--module-source-path");
-    args.add(projectRoot.resolve("src/*/main/java").toString());
+    // the per-module form keys each descriptor's source root by the module it declares, so the
+    // compile never validates a declaration against the workspace's own directory names
+    scanned.forEach(descriptor -> {
+      args.add("--module-source-path");
+      args.add(
+        descriptor.facts().module() + "=" + Objects.requireNonNull(descriptor.source().getParent(), "no source root")
+      );
+    });
     if (!externalModules.isEmpty()) {
       args.add("--module-path");
       args.add(String.join(File.pathSeparator, externalModules.stream().map(Path::toString).toList()));
     }
     args.add("-d");
     args.add(output.toString());
-    sources.forEach(source -> args.add(source.toString()));
+    scanned.forEach(descriptor -> args.add(descriptor.source().toString()));
     runJavac(args);
   }
 
@@ -204,6 +246,24 @@ public final class DescriptorReader {
     if (code != 0) {
       throw new IllegalStateException("descriptor compile failed (exit " + code + "):\n" + out + err);
     }
+  }
+
+  private static List<WorkspaceDescriptor> workspaceFacts(List<WorkspaceDescriptor> scanned, List<ModuleFacts> facts) {
+    var byModule = new HashMap<String, ModuleFacts>();
+    facts.forEach(fact -> byModule.put(fact.module(), fact));
+    return scanned
+      .stream()
+      .map(descriptor ->
+        new WorkspaceDescriptor(
+          descriptor.dir(),
+          descriptor.source(),
+          Objects.requireNonNull(
+            byModule.get(descriptor.facts().module()),
+            "no compiled descriptor for " + descriptor.facts().module()
+          )
+        )
+      )
+      .toList();
   }
 
   private static List<ModuleFacts> readFacts(Path output) throws IOException {
@@ -271,5 +331,12 @@ public final class DescriptorReader {
     }
   }
 
-  private record SourceFacts(String module, List<String> requires) {}
+  /**
+   * One workspace module's source directory and the descriptor it declares.
+   *
+   * @param dir the module's directory name under {@code src}
+   * @param source the descriptor the module's facts were read from
+   * @param facts the module's descriptor facts
+   */
+  public record WorkspaceDescriptor(String dir, Path source, ModuleFacts facts) {}
 }

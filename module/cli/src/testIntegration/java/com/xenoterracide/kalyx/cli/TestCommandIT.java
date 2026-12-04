@@ -139,4 +139,18 @@ class TestCommandIT {
     assertThat(exit).isEqualTo(ExitCode.ERROR.value());
     assertThat(err.toString(StandardCharsets.UTF_8)).contains("kalyx: ").contains("did not exit within");
   }
+
+  @Test
+  void testRunsTheDependentSuiteWithTheSiblingObservable() throws IOException {
+    var root = SampleProjects.writeSiblingsTo(this.tempDir);
+    assertThat(Main.run(new String[] { "lock", root.toString() })).isEqualTo(ExitCode.OK.value());
+    assertThat(Main.run(new String[] { "build", root.toString() })).isEqualTo(ExitCode.OK.value());
+
+    var exit = Main.run(new String[] { "test", root.toString() });
+
+    assertThat(exit).isEqualTo(ExitCode.OK.value());
+    // the suite reads the dep's package-private member across the provider sibling
+    var patch = root.resolve("out/com.example.dep/test-classes/com/example/dep/GreeterWhiteboxTest.class");
+    assertThat(patch).isRegularFile();
+  }
 }

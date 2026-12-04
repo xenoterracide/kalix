@@ -7,6 +7,7 @@ package com.xenoterracide.kalyx.lock;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.xenoterracide.kalyx.lock.DescriptorReader.WorkspaceDescriptor;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -77,6 +78,60 @@ class DescriptorReaderTest {
       .filteredOn(module -> module.module().equals("com.example.util"))
       .singleElement()
       .satisfies(module -> assertThat(module.requires()).containsExactly("com.example.app"));
+  }
+
+  @Test
+  void readWorkspaceKeysFactsBySourceDirectory() throws Exception {
+    var root = this.tempDir;
+    writeModuleTo(root, "com.example.app", "java.logging");
+    writeModuleTo(root, "com.example.util", "com.example.app");
+
+    var descriptors = DescriptorReader.readWorkspace(root, List.of());
+
+    assertThat(descriptors).extracting(WorkspaceDescriptor::dir).containsExactly("com.example.app", "com.example.util");
+    assertThat(descriptors)
+      .filteredOn(descriptor -> descriptor.dir().equals("com.example.util"))
+      .singleElement()
+      .satisfies(descriptor -> {
+        assertThat(descriptor.facts().module()).isEqualTo("com.example.util");
+        assertThat(descriptor.facts().requires()).containsExactly("com.example.app");
+      });
+  }
+
+  @Test
+  void readWorkspaceAssociatesTheDeclaredModuleNotTheDirName() throws Exception {
+    var root = this.tempDir;
+    writeModuleTo(root, "com.example.app", "java.logging");
+    var renamed = root.resolve("src/renamed/main/java");
+    Files.createDirectories(renamed);
+    Files.writeString(
+      renamed.resolve("module-info.java"),
+      "module com.example.util {\n  requires com.example.app;\n}\n"
+    );
+
+    var descriptors = DescriptorReader.readWorkspace(root, List.of());
+
+    assertThat(descriptors).extracting(WorkspaceDescriptor::dir).containsExactly("com.example.app", "renamed");
+    assertThat(descriptors)
+      .filteredOn(descriptor -> descriptor.dir().equals("renamed"))
+      .singleElement()
+      .satisfies(descriptor -> {
+        assertThat(descriptor.facts().module()).isEqualTo("com.example.util");
+        assertThat(descriptor.facts().requires()).containsExactly("com.example.app");
+      });
+  }
+
+  @Test
+  void readWorkspaceFailsWhenTwoDirectoriesDeclareTheSameModule() throws Exception {
+    var root = this.tempDir;
+    writeModuleTo(root, "com.example.app", "java.logging");
+    var twin = root.resolve("src/com.example.twin/main/java");
+    Files.createDirectories(twin);
+    Files.writeString(twin.resolve("module-info.java"), "module com.example.app {\n}\n");
+
+    assertThatThrownBy(() -> DescriptorReader.readWorkspace(root, List.of()))
+      .isInstanceOf(IllegalStateException.class)
+      .hasMessageContaining("two source directories declare module com.example.app");
   }
 
   @Test

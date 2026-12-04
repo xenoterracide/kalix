@@ -15,6 +15,7 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -245,6 +246,58 @@ class MainTest {
     var exit = Main.run(new String[] { "test", root.toString() });
 
     assertThat(exit).isEqualTo(1);
+  }
+
+  @Test
+  void runReturnsErrorWhenTheWorkspaceCannotBeListed() throws IOException {
+    var root = this.tempDir.resolve("sealed-workspace");
+    Files.createDirectories(root.resolve("src"));
+    writeLock(root, new KalyxLock(List.of()));
+    var src = root.resolve("src");
+    var permissions = Files.getPosixFilePermissions(src);
+    var err = new ByteArrayOutputStream();
+    var original = System.err;
+    int build;
+    int test;
+    try {
+      Files.setPosixFilePermissions(src, PosixFilePermissions.fromString("---------"));
+      System.setErr(new PrintStream(err, true, StandardCharsets.UTF_8));
+      build = Main.run(new String[] { "build", root.toString() });
+      test = Main.run(new String[] { "test", root.toString() });
+    } finally {
+      System.setErr(original);
+      Files.setPosixFilePermissions(src, permissions);
+    }
+
+    assertThat(build).isEqualTo(1);
+    assertThat(test).isEqualTo(1);
+    assertThat(err.toString(StandardCharsets.UTF_8))
+      .contains("kalyx: could not compile the workspace of ")
+      .contains("kalyx: could not test the workspace of ");
+  }
+
+  @Test
+  void runReturnsErrorWhenTheBuiltDescriptorCannotBeRead() throws IOException {
+    var root = this.tempDir.resolve("sealed-descriptor");
+    writeJdkOnlyProject(root);
+    writeLock(root, new KalyxLock(List.of()));
+    assertThat(Main.run(new String[] { "build", root.toString() })).isEqualTo(0);
+    var descriptor = root.resolve("out/com.example.app/classes/module-info.class");
+    var permissions = Files.getPosixFilePermissions(descriptor);
+    var err = new ByteArrayOutputStream();
+    var original = System.err;
+    int exit;
+    try {
+      Files.setPosixFilePermissions(descriptor, PosixFilePermissions.fromString("---------"));
+      System.setErr(new PrintStream(err, true, StandardCharsets.UTF_8));
+      exit = Main.run(new String[] { "test", root.toString() });
+    } finally {
+      System.setErr(original);
+      Files.setPosixFilePermissions(descriptor, permissions);
+    }
+
+    assertThat(exit).isEqualTo(1);
+    assertThat(err.toString(StandardCharsets.UTF_8)).contains("kalyx: could not read ");
   }
 
   private static void writeLock(Path root, KalyxLock lock) {

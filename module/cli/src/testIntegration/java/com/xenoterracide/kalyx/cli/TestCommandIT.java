@@ -47,6 +47,20 @@ class TestCommandIT {
   }
   """;
 
+  private static final String BROKEN_TEST = """
+  package com.example.app;
+
+  import org.junit.jupiter.api.Test;
+  import static org.junit.jupiter.api.Assertions.assertEquals;
+
+  class GreeterWhiteboxTest {
+    @Test
+    void readsPackagePrivate() {
+      assertEquals("hello", new Greeter().noSuchMethod());
+    }
+  }
+  """;
+
   @TempDir
   private Path tempDir;
 
@@ -80,6 +94,28 @@ class TestCommandIT {
     var exit = Main.run(new String[] { "test", root.toString() });
 
     assertThat(exit).isEqualTo(ExitCode.ERROR.value());
+  }
+
+  @Test
+  void testFailsInOneLineWhenTheSuiteDoesNotCompile() throws IOException {
+    var root = SampleProjects.writeTo(this.tempDir);
+    var whitebox = root.resolve("src/com.example.app/test/java/com/example/app/GreeterWhiteboxTest.java");
+    Files.writeString(whitebox, BROKEN_TEST);
+    assertThat(Main.run(new String[] { "lock", root.toString() })).isEqualTo(ExitCode.OK.value());
+    assertThat(Main.run(new String[] { "build", root.toString() })).isEqualTo(ExitCode.OK.value());
+
+    var err = new ByteArrayOutputStream();
+    var original = System.err;
+    System.setErr(new PrintStream(err, true, StandardCharsets.UTF_8));
+    int exit;
+    try {
+      exit = Main.run(new String[] { "test", root.toString() });
+    } finally {
+      System.setErr(original);
+    }
+
+    assertThat(exit).isEqualTo(ExitCode.ERROR.value());
+    assertThat(err.toString(StandardCharsets.UTF_8)).contains("kalyx: ").contains("suite compile failed");
   }
 
   @Test

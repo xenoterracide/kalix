@@ -30,30 +30,46 @@ final class Fork {
    * @param module the suite's module, naming the fork in every error
    * @param timeout the bound on the fork's lifetime, must be positive
    * @throws IllegalStateException when the fork does not exit within the timeout, naming the
-   *         suite and the timeout, or exits nonzero, with its output
+   *         suite and the timeout, exits nonzero, with its output, or the wait is interrupted,
+   *         after the fork is destroyed
    * @throws UncheckedIOException when the JVM cannot be forked or its output cannot be read
    */
   static void run(List<String> command, String module, Duration timeout) {
+    var process = start(command);
+    var output = new AtomicReference<String>();
+    var readFailure = new AtomicReference<IOException>();
+    // the drain must be concurrent with the wait: a sequential reader hands a wedged child
+    // the parent itself
+    var reader = Thread.ofPlatform()
+      .daemon()
+      .start(() -> readInto(process, output, readFailure));
     try {
-      var process = new ProcessBuilder(command).redirectErrorStream(true).start();
-      var output = new AtomicReference<String>();
-      var readFailure = new AtomicReference<IOException>();
-      // the drain must be concurrent with the wait: a sequential reader hands a wedged child
-      // the parent itself
-      var reader = Thread.ofPlatform()
-        .daemon()
-        .start(() -> readInto(process, output, readFailure));
       if (!process.waitFor(timeout)) {
         process.destroyForcibly();
         joinBriefly(reader);
         throw new IllegalStateException("the suite of " + module + " did not exit within " + timeout);
       }
       complete(process, reader, readFailure, output);
-    } catch (IOException e) {
-      throw new UncheckedIOException("could not fork " + command.getFirst(), e);
     } catch (InterruptedException e) {
+      // the parent is going down: an abandoned fork must not outlive its waiter
+      process.destroyForcibly();
       Thread.currentThread().interrupt();
       throw new IllegalStateException("interrupted while waiting for the suite fork of " + module, e);
+    }
+  }
+
+  /**
+   * Starts the forked JVM with its output merged.
+   *
+   * @param command the launcher command, the JVM binary first
+   * @return the started child
+   * @throws UncheckedIOException when the JVM cannot be forked
+   */
+  private static Process start(List<String> command) {
+    try {
+      return new ProcessBuilder(command).redirectErrorStream(true).start();
+    } catch (IOException e) {
+      throw new UncheckedIOException("could not fork " + command.getFirst(), e);
     }
   }
 

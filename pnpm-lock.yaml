@@ -187,7 +187,7 @@ importers:
     devDependencies:
       '@prettier/plugin-xml':
         specifier: ^3.4.2
-        version: 3.4.2(prettier@3.10.1)
+        version: 3.4.2(prettier@3.10.2)
       git-conventional-commits:
         specifier: ^2.8.0
         version: 2.9.0
@@ -196,16 +196,16 @@ importers:
         version: 17.6.3
       prettier:
         specifier: ^3.6.2
-        version: 3.10.1
+        version: 3.10.2
       prettier-plugin-java:
         specifier: ^2.7.5
-        version: 2.12.0(prettier@3.10.1)
+        version: 2.12.0(prettier@3.10.2)
       prettier-plugin-properties:
         specifier: ^0.4.0
-        version: 0.4.0(prettier@3.10.1)
+        version: 0.4.0(prettier@3.10.2)
       prettier-plugin-toml:
         specifier: ^4.0.0
-        version: 4.1.0(prettier@3.10.1)
+        version: 4.1.0(prettier@3.10.2)
 
 packages:
 
@@ -440,8 +440,8 @@ packages:
     peerDependencies:
       prettier: ^3.0.3
 
-  prettier@3.10.1:
-    resolution: {integrity: sha512-70vp3ZUYoPlFbF9uiTdXHUUCGEIp7d4+6p+8DYbkm2jP7x/3i/paXVF6dopSI3zd/CEitrZN1rc4i85xWmmXlg==}
+  prettier@3.10.2:
+    resolution: {integrity: sha512-VQGIFOC0JNYLvfT57+Tre9wvgpc1Njx0JcnTDwRD6IFQGPTfPMghvi2A7gSwa/I0emKTK4KpBIN4mWYHyCDNDQ==}
     engines: {node: '>=14'}
     hasBin: true
 
@@ -498,10 +498,10 @@ packages:
 
 snapshots:
 
-  '@prettier/plugin-xml@3.4.2(prettier@3.10.1)':
+  '@prettier/plugin-xml@3.4.2(prettier@3.10.2)':
     dependencies:
       '@xml-tools/parser': 1.0.12
-      prettier: 3.10.1
+      prettier: 3.10.2
 
   '@tombit/binding-android-arm-eabi@0.1.7':
     optional: true
@@ -625,22 +625,22 @@ snapshots:
 
   picomatch@4.0.7: {}
 
-  prettier-plugin-java@2.12.0(prettier@3.10.1):
+  prettier-plugin-java@2.12.0(prettier@3.10.2):
     dependencies:
-      prettier: 3.10.1
+      prettier: 3.10.2
       web-tree-sitter: 0.27.2
 
-  prettier-plugin-properties@0.4.0(prettier@3.10.1):
+  prettier-plugin-properties@0.4.0(prettier@3.10.2):
     dependencies:
       dot-properties: 1.1.2
-      prettier: 3.10.1
+      prettier: 3.10.2
 
-  prettier-plugin-toml@4.1.0(prettier@3.10.1):
+  prettier-plugin-toml@4.1.0(prettier@3.10.2):
     dependencies:
-      prettier: 3.10.1
+      prettier: 3.10.2
       tombit: 0.1.7
 
-  prettier@3.10.1: {}
+  prettier@3.10.2: {}
 
   regexp-to-ast@0.5.0: {}
 

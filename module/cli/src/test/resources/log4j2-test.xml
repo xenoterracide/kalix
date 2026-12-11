@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+SPDX-FileCopyrightText: Copyright © 2026 Caleb Cushing
+
+SPDX-License-Identifier: CC0-1.0
+-->
+<!-- the tests' quiet contract: every log is OFF here, so no future ERROR-level seam log may
+  ever reach the stderr a test pins -->
+<Configuration status="OFF">
+  <Loggers>
+    <Root level="OFF" />
+  </Loggers>
+</Configuration>

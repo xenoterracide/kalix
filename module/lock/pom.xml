@@ -54,6 +54,12 @@ SPDX-License-Identifier: CC0-1.0
       <groupId>com.netflix</groupId>
       <artifactId>com.netflix.tools.jig</artifactId>
     </dependency>
+    <!-- the engine's diagnostic logging facade: this module never sees log4j-core, the app
+      layer ships the backend -->
+    <dependency>
+      <groupId>org.apache.logging.log4j</groupId>
+      <artifactId>log4j-api</artifactId>
+    </dependency>
 
     <!-- Test dependencies -->
     <dependency>
@@ -106,9 +112,11 @@ SPDX-License-Identifier: CC0-1.0
             <id>analyze-dependencies</id>
             <configuration>
               <!-- the engine requires the jig module but drives it through its ToolProvider,
-                a service the bytecode analyzer cannot see -->
+                a service the bytecode analyzer cannot see; log4j-api's seam call sites land
+                with the logging commit this one wires -->
               <ignoredUnusedDeclaredDependencies combine.children="append">
                 <ignoredUnusedDeclaredDependency>com.netflix:com.netflix.tools.jig</ignoredUnusedDeclaredDependency>
+                <ignoredUnusedDeclaredDependency>org.apache.logging.log4j:log4j-api</ignoredUnusedDeclaredDependency>
               </ignoredUnusedDeclaredDependencies>
             </configuration>
           </execution>

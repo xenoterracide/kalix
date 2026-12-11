@@ -46,6 +46,7 @@ SPDX-License-Identifier: CC0-1.0
     <maven-dependency-plugin.version>3.11.0</maven-dependency-plugin.version>
     <jackson.version>2.23.0</jackson.version>
     <jig.version>0.21.11</jig.version>
+    <log4j2.version>2.26.1</log4j2.version>
     <maven-model.version>3.10.2</maven-model.version>
     <picocli.version>4.7.7</picocli.version>
     <plexus-xml.version>4.2.1</plexus-xml.version>
@@ -87,6 +88,16 @@ SPDX-License-Identifier: CC0-1.0
         <groupId>com.fasterxml.jackson.core</groupId>
         <artifactId>jackson-databind</artifactId>
         <version>${jackson.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.logging.log4j</groupId>
+        <artifactId>log4j-api</artifactId>
+        <version>${log4j2.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.logging.log4j</groupId>
+        <artifactId>log4j-core</artifactId>
+        <version>${log4j2.version}</version>
       </dependency>
       <dependency>
         <groupId>com.netflix</groupId>
@@ -196,6 +207,11 @@ SPDX-License-Identifier: CC0-1.0
           <version>${maven-surefire-plugin.version}</version>
           <configuration>
             <useModulePath>true</useModulePath>
+            <!-- the lock module ships log4j-api only, so its test JVMs have no provider to read
+              log4j2-test.xml and log4j-api would print its no-provider status ERROR -->
+            <systemPropertyVariables>
+              <log4j2.StatusLogger.level>OFF</log4j2.StatusLogger.level>
+            </systemPropertyVariables>
           </configuration>
         </plugin>
         <plugin>
@@ -209,6 +225,11 @@ SPDX-License-Identifier: CC0-1.0
               <include>**/*Test.java</include>
               <include>**/*IT.java</include>
             </includes>
+            <!-- the lock module ships log4j-api only, so its test JVMs have no provider to read
+              log4j2-test.xml and log4j-api would print its no-provider status ERROR -->
+            <systemPropertyVariables>
+              <log4j2.StatusLogger.level>OFF</log4j2.StatusLogger.level>
+            </systemPropertyVariables>
           </configuration>
         </plugin>
         <plugin>

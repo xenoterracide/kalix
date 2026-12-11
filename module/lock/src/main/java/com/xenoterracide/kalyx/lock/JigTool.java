@@ -10,6 +10,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.ServiceLoader;
 import java.util.spi.ToolProvider;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 /**
  * The engine's link to the {@code com.netflix:com.netflix.tools.jig} tool module.
@@ -25,6 +27,8 @@ public final class JigTool {
 
   private static final String JIG_MODULE = "com.netflix.tools.jig";
 
+  private static final Logger LOG = LogManager.getLogger();
+
   private final ToolProvider tool;
 
   private JigTool(ToolProvider tool) {
@@ -38,13 +42,14 @@ public final class JigTool {
    * @throws IllegalStateException when the required module provides no tool provider
    */
   public static JigTool locate() {
-    return ServiceLoader.load(ToolProvider.class)
+    var tool = ServiceLoader.load(ToolProvider.class)
       .stream()
       .filter(JigTool::isJigProvider)
       .findFirst()
       .map(ServiceLoader.Provider::get)
-      .map(JigTool::new)
       .orElseThrow(() -> new IllegalStateException("no ToolProvider provided by module " + JIG_MODULE));
+    LOG.debug("jig's tool provider located: {}", tool.getClass().getTypeName());
+    return new JigTool(tool);
   }
 
   private static boolean isJigProvider(ServiceLoader.Provider<ToolProvider> provider) {
@@ -63,6 +68,7 @@ public final class JigTool {
     Objects.requireNonNull(out, "out");
     Objects.requireNonNull(err, "err");
     Objects.requireNonNull(args, "args");
+    LOG.debug("jig {}", (Object) args);
     return this.tool.run(out, err, args);
   }
 

@@ -4,12 +4,16 @@
 
 package com.xenoterracide.kalyx.cli;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import picocli.CommandLine;
 
 /**
  * The run binary's entry point: the picocli wiring over the verb adapters, in-JVM testable.
  */
 public final class Main {
+
+  private static final Logger LOG = LogManager.getLogger();
 
   private Main() {}
 
@@ -51,6 +55,8 @@ public final class Main {
    */
   private static int reportFailure(Exception failure, CommandLine command, CommandLine.ParseResult parse) {
     if (failure instanceof RuntimeException runtime) {
+      // the troubleshooter's full stack behind the config knob; the user's one line prints below
+      LOG.debug("a verb failed", runtime);
       return ErrorTools.report(runtime);
     }
     // anything but a runtime failure is the parser's own malfunction: crash loudly

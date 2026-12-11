@@ -14,6 +14,7 @@ import java.lang.module.ModuleDescriptor;
 import java.lang.module.ModuleFinder;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -25,6 +26,8 @@ import java.util.Set;
 import java.util.jar.JarFile;
 import java.util.regex.Pattern;
 import java.util.spi.ToolProvider;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 /**
  * Reads module descriptors: the workspace's by compiling them together, and a jar's directly
@@ -43,6 +46,8 @@ public final class DescriptorTools {
   private static final Pattern LINE_COMMENTS = Pattern.compile("//[^\n]*");
 
   private static final String OUTPUT_DIR = "out";
+
+  private static final Logger LOG = LogManager.getLogger();
 
   private DescriptorTools() {}
 
@@ -192,6 +197,7 @@ public final class DescriptorTools {
     if (missing.isEmpty()) {
       return List.of();
     }
+    LOG.debug("stubbing the unobservable requires {}", missing);
     var sourceRoot = stubsRoot.resolve("src");
     var sources = new ArrayList<Path>(missing.size());
     for (var module : missing) {
@@ -243,7 +249,9 @@ public final class DescriptorTools {
     );
     var out = new StringWriter();
     var err = new StringWriter();
+    var start = System.nanoTime();
     var code = javac.run(new PrintWriter(out), new PrintWriter(err), args.toArray(String[]::new));
+    LOG.debug("javac {} in {}", (Object) args, Duration.ofNanos(System.nanoTime() - start));
     if (code != 0) {
       throw new IllegalStateException("descriptor compile failed (exit " + code + "):\n" + out + err);
     }

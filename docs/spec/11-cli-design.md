@@ -30,6 +30,15 @@ usage, exit 2. The grammar is unchanged: `run <lock|build|test> <project-root>`,
 no options, no `--help`, no `--version`. The exit codes stay 0, 1, and 2,
 with 3 reserved.
 
+## Diagnostics are log4j2, behind the boundary
+
+The engine logs through [log4j2](https://logging.apache.org/log4j/2.x/):
+the api in both modules, the backend in the cli jar. Seam logs are DEBUG
+and INFO; the shipped `log4j2.xml` holds root at ERROR, so a plain run
+prints nothing beyond the boundary's one line. The knob is a log4j2
+configuration file — on the classpath or through
+`-Dlog4j2.configurationFile` — never a CLI flag.
+
 ## No task chaining
 
 Every invocation is one verb: the first word names the verb, the second is the

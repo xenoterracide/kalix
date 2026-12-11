@@ -20,6 +20,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.spi.ToolProvider;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -66,6 +68,8 @@ final class TestVerb {
 
   private static final String ADD_MODULES_OPTION = "--add-modules";
 
+  private static final Logger LOG = LogManager.getLogger();
+
   private final Path root;
 
   private final Duration forkTimeout;
@@ -106,6 +110,7 @@ final class TestVerb {
    * @throws UncheckedIOException when the workspace cannot be walked
    */
   void execute() {
+    LOG.info("testing {}", this.root);
     var lock = VerifyTools.readLock(this.root.resolve(LOCK_FILE));
     VerifyTools.verify(lock);
     this.test(lock);
@@ -181,6 +186,7 @@ final class TestVerb {
     var built = this.root.resolve(OUT_DIR).resolve(dir).resolve(CLASSES_DIR);
     var testClasses = this.root.resolve(OUT_DIR).resolve(dir).resolve(TEST_CLASSES_DIR);
     var run = new SuiteRun(facts.module(), built, testClasses, argfile, Closure.of(argfile), siblings);
+    LOG.info("testing the suite of {}", facts.module());
     patchCompile(run, patchSet, sources, suite);
     fork(run, sources, suite, patchSet, this.forkTimeout);
   }
@@ -383,7 +389,9 @@ final class TestVerb {
     );
     var out = new StringWriter();
     var err = new StringWriter();
+    var start = System.nanoTime();
     var code = javac.run(new PrintWriter(out), new PrintWriter(err), args.toArray(String[]::new));
+    LOG.debug("javac {} in {}", (Object) args, Duration.ofNanos(System.nanoTime() - start));
     if (code != 0) {
       throw new IllegalStateException("suite compile failed (exit " + code + "):\n" + out + err);
     }

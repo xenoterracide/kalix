@@ -17,6 +17,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 /**
  * Generates a project's {@code kalyx.lock} from its BOM.
@@ -28,6 +30,8 @@ public final class LockGenerator {
   private static final Pattern ORIGIN = Pattern.compile("<origin>([^<]+)</origin>");
 
   private static final Pattern ORIGIN_PURL = Pattern.compile("pkg:maven/([^/]+)/(.+)@([^@?]+)");
+
+  private static final Logger LOG = LogManager.getLogger();
 
   /**
    * Generates the lock of a project from its BOM constraints, writing nothing.
@@ -51,6 +55,7 @@ public final class LockGenerator {
   public KalyxLock generate(Path projectRoot, Path bomPom) {
     Objects.requireNonNull(projectRoot, "projectRoot");
     Objects.requireNonNull(bomPom, "bomPom");
+    LOG.info("generating the lock of {}", projectRoot);
     var constraints = BomTools.read(bomPom);
     var jig = JigTool.locate();
     var pins = pinModules(jig, constraints);

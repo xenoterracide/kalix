@@ -10,6 +10,8 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 /**
  * A suite's forked JVM: the merged output is drained concurrently with a bounded wait, so a
@@ -20,6 +22,8 @@ final class ForkTools {
 
   /** how long the parent waits for the output reader after killing a wedged fork. */
   private static final Duration READER_JOIN_BOUND = Duration.ofSeconds(5);
+
+  private static final Logger LOG = LogManager.getLogger();
 
   private ForkTools() {}
 
@@ -46,11 +50,7 @@ final class ForkTools {
       .start(() -> readInto(process, output, readFailure));
     try {
       if (!process.waitFor(timeout)) {
-        process.destroyForcibly();
-        // the destroyed fork is dead, so a still-blocked reader holds nothing left to report:
-        // abandoned as a daemon, it dies with the pipe it is stuck on
-        joinBriefly(reader);
-        throw new IllegalStateException("the suite of " + module + " did not exit within " + timeout);
+        failTimedOut(process, reader, module, timeout);
       }
       complete(process, reader, readFailure, output, module);
     } catch (InterruptedException e) {
@@ -62,6 +62,30 @@ final class ForkTools {
   }
 
   /**
+   * Fails a fork that outlived its bound: the fork is destroyed, the reader abandoned to its
+   * pipe, and the failure names the suite and the bound.
+   *
+   * @param process the fork that did not exit in time
+   * @param reader the fork's drain thread
+   * @param module the suite's module, naming the error
+   * @param timeout the bound the fork outlived
+   * @throws InterruptedException when the reader join is interrupted
+   */
+  private static void failTimedOut(
+    Process process,
+    Thread reader,
+    String module,
+    Duration timeout
+  ) throws InterruptedException {
+    LOG.debug("the fork of {} did not exit within {}: destroying it", module, timeout);
+    process.destroyForcibly();
+    // the destroyed fork is dead, so a still-blocked reader holds nothing left to report:
+    // abandoned as a daemon, it dies with the pipe it is stuck on
+    joinBriefly(reader);
+    throw new IllegalStateException("the suite of " + module + " did not exit within " + timeout);
+  }
+
+  /**
    * Starts the forked JVM with its output merged.
    *
    * @param command the launcher command, the JVM binary first
@@ -69,6 +93,7 @@ final class ForkTools {
    * @throws UncheckedIOException when the JVM cannot be forked
    */
   private static Process start(List<String> command) {
+    LOG.debug("forking {}", (Object) command);
     try {
       return new ProcessBuilder(command).redirectErrorStream(true).start();
     } catch (IOException e) {
@@ -101,6 +126,7 @@ final class ForkTools {
     String module
   ) throws InterruptedException {
     if (!joinBriefly(reader)) {
+      LOG.debug("the drain of {} did not finish within {}: closing the pipe best-effort", module, READER_JOIN_BOUND);
       closeBestEffort(process);
       throw new IllegalStateException(
         "the output drain of " +
@@ -116,6 +142,7 @@ final class ForkTools {
       throw new UncheckedIOException("could not read the suite fork's output", failure);
     }
     var exit = process.exitValue();
+    LOG.debug("the fork of {} exited {}", module, exit);
     if (exit != 0) {
       throw new IllegalStateException("suite run failed (exit " + exit + "):\n" + output.get());
     }

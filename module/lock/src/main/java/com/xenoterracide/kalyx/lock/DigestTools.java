@@ -13,11 +13,15 @@ import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 /**
  * The engine's file digest: streams the bytes through the hash, never loading a file into heap.
  */
 public final class DigestTools {
+
+  private static final Logger LOG = LogManager.getLogger();
 
   private DigestTools() {}
 
@@ -35,7 +39,9 @@ public final class DigestTools {
     } catch (IOException e) {
       throw new UncheckedIOException("could not digest " + file, e);
     }
-    return HexFormat.of().formatHex(digest.digest());
+    var sha256 = HexFormat.of().formatHex(digest.digest());
+    LOG.debug("sha256 {} of {}", sha256, file);
+    return sha256;
   }
 
   private static MessageDigest newDigest() {

@@ -15,11 +15,14 @@ import java.io.StringWriter;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.spi.ToolProvider;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -47,6 +50,8 @@ final class BuildVerb {
 
   private static final String MODULE_PATH_OPTION = "--module-path";
 
+  private static final Logger LOG = LogManager.getLogger();
+
   private final Path root;
 
   /**
@@ -67,6 +72,7 @@ final class BuildVerb {
    * @throws UncheckedIOException when the workspace cannot be walked
    */
   void execute() {
+    LOG.info("building {}", this.root);
     var lock = VerifyTools.readLock(this.root.resolve(LOCK_FILE));
     VerifyTools.verify(lock);
     this.build(lock);
@@ -243,7 +249,9 @@ final class BuildVerb {
     );
     var out = new StringWriter();
     var err = new StringWriter();
+    var start = System.nanoTime();
     var code = javac.run(new PrintWriter(out), new PrintWriter(err), args.toArray(String[]::new));
+    LOG.debug("javac {} in {}", (Object) args, Duration.ofNanos(System.nanoTime() - start));
     if (code != 0) {
       throw new IllegalStateException("build compile failed (exit " + code + "):\n" + out + err);
     }

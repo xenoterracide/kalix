@@ -85,11 +85,9 @@ SPDX-License-Identifier: CC0-1.0
               <!-- the lock test-jar is consumed only by the integration tests, whose classes
                 the bytecode analyzer does not scan; the filter matches group:artifact:type
                 only — it cannot see classifiers; log4j-core's use is the requires directive
-                in module-info, which no bytecode references, and log4j-api's seam call
-                sites land with the logging commit this one wires -->
+                in module-info, which no bytecode references -->
               <ignoredUnusedDeclaredDependencies combine.children="append">
                 <ignoredUnusedDeclaredDependency>com.xenoterracide:kalyx-lock:jar</ignoredUnusedDeclaredDependency>
-                <ignoredUnusedDeclaredDependency>org.apache.logging.log4j:log4j-api</ignoredUnusedDeclaredDependency>
                 <ignoredUnusedDeclaredDependency>org.apache.logging.log4j:log4j-core</ignoredUnusedDeclaredDependency>
               </ignoredUnusedDeclaredDependencies>
             </configuration>

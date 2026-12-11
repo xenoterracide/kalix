@@ -7,6 +7,7 @@ package com.xenoterracide.kalyx.cli;
 import com.xenoterracide.kalyx.lock.DigestTools;
 import com.xenoterracide.kalyx.lock.KalyxLock;
 import com.xenoterracide.kalyx.lock.LockedArtifact;
+import com.xenoterracide.tools.java.util.ObjectTools;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Objects;
@@ -104,7 +105,7 @@ public final class VerifyTools {
   }
 
   private static String userHome() {
-    return Objects.requireNonNull(System.getProperty("user.home"), "no user.home property");
+    return ObjectTools.illegalStateNull(System.getProperty("user.home"), "no user.home property");
   }
 
   private static String gav(LockedArtifact pin) {

@@ -12,7 +12,10 @@ module com.xenoterracide.kalyx.lock {
   requires org.apache.maven.v3.model;
   requires org.codehaus.plexus.util.xml;
 
+  // the copied java-commons utilities are exported alongside the engine's own package so
+  // the cli module reads the same copy; delete the copies when the published artifact lands
   exports com.xenoterracide.kalyx.lock;
+  exports com.xenoterracide.tools.java.util;
 
   uses java.util.spi.ToolProvider;
 }

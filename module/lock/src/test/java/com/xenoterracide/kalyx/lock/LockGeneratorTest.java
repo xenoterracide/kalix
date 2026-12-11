@@ -141,6 +141,13 @@ class LockGeneratorTest {
   }
 
   @Test
+  void cachedGavFailsNamingTheJarWhenItHasNoFileName() {
+    assertThatThrownBy(() -> LockGenerator.cachedGav(Path.of("/")))
+      .isInstanceOf(IllegalStateException.class)
+      .hasMessage("no file name on /: not a cached artifact");
+  }
+
+  @Test
   void parseReadsTheModulePathAndRootModules() throws Exception {
     var argfile = this.tempDir.resolve("resolve.args");
     Files.writeString(

@@ -6,6 +6,7 @@ package com.xenoterracide.kalyx.cli;
 
 import com.xenoterracide.kalyx.lock.KalyxLock;
 import com.xenoterracide.kalyx.lock.ModuleFacts;
+import com.xenoterracide.tools.java.util.ObjectTools;
 import java.io.File;
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -86,11 +87,11 @@ final class TestVerb {
    *
    * @param root the project root, the verb's one input
    * @param forkTimeout the bound on each suite fork's lifetime, must be positive
-   * @throws IllegalArgumentException when the bound is zero or negative
+   * @throws IllegalArgumentException when the bound is null, zero, or negative
    */
   TestVerb(Path root, Duration forkTimeout) {
     this.root = Objects.requireNonNull(root, "root").toAbsolutePath().normalize();
-    this.forkTimeout = Objects.requireNonNull(forkTimeout, "forkTimeout");
+    this.forkTimeout = ObjectTools.illegalArgumentNull(forkTimeout, "forkTimeout");
     if (forkTimeout.isZero() || forkTimeout.isNegative()) {
       throw new IllegalArgumentException("forkTimeout must be positive: " + forkTimeout);
     }
@@ -251,10 +252,7 @@ final class TestVerb {
   }
 
   private static String nameOf(Path dir) {
-    var name = dir.getFileName();
-    if (name == null) {
-      throw new IllegalStateException("no name on " + dir + ": not a workspace module");
-    }
+    var name = ObjectTools.illegalStateNull(dir.getFileName(), "no name on " + dir + ": not a workspace module");
     return name.toString();
   }
 
@@ -410,7 +408,7 @@ final class TestVerb {
   }
 
   private static Path javaBinary() {
-    var home = Objects.requireNonNull(System.getProperty("java.home"), "no java.home property");
+    var home = ObjectTools.illegalStateNull(System.getProperty("java.home"), "no java.home property");
     return Path.of(home).resolve("bin").resolve(JAVA_BIN);
   }
 

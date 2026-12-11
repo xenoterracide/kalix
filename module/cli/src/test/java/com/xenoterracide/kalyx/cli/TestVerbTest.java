@@ -23,4 +23,11 @@ class TestVerbTest {
       .hasMessageContaining("forkTimeout")
       .hasMessageContaining("positive");
   }
+
+  @Test
+  void constructorRejectsANullForkTimeout() {
+    assertThatThrownBy(() -> new TestVerb(Path.of("/nonexistent"), null))
+      .isInstanceOf(IllegalArgumentException.class)
+      .hasMessage("forkTimeout");
+  }
 }

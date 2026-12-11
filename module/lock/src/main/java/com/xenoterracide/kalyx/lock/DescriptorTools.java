@@ -4,6 +4,7 @@
 
 package com.xenoterracide.kalyx.lock;
 
+import com.xenoterracide.tools.java.util.ObjectTools;
 import java.io.File;
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -143,7 +144,7 @@ public final class DescriptorTools {
 
   private static String nameOf(Path dir) {
     var name = dir.getFileName();
-    return Objects.requireNonNull(name, "no name on " + dir + ": not a workspace module").toString();
+    return ObjectTools.illegalStateNull(name, "no name on " + dir + ": not a workspace module").toString();
   }
 
   private static ModuleFacts scan(Path source) throws IOException {

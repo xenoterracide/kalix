@@ -7,6 +7,7 @@ package com.xenoterracide.kalyx.cli;
 import com.xenoterracide.kalyx.lock.DescriptorTools;
 import com.xenoterracide.kalyx.lock.JigTool;
 import com.xenoterracide.kalyx.lock.KalyxLock;
+import com.xenoterracide.tools.java.util.ObjectTools;
 import java.io.File;
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -232,10 +233,7 @@ final class BuildVerb {
   }
 
   private static String nameOf(Path dir) {
-    var name = dir.getFileName();
-    if (name == null) {
-      throw new IllegalStateException("no name on " + dir + ": not a workspace module");
-    }
+    var name = ObjectTools.illegalStateNull(dir.getFileName(), "no name on " + dir + ": not a workspace module");
     return name.toString();
   }
 

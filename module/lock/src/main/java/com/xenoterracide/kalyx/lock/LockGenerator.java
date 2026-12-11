@@ -4,6 +4,7 @@
 
 package com.xenoterracide.kalyx.lock;
 
+import com.xenoterracide.tools.java.util.ObjectTools;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.module.ModuleFinder;
@@ -184,10 +185,10 @@ public final class LockGenerator {
   }
 
   private static String pomName(Path jar) {
-    var fileName = jar.getFileName();
-    if (fileName == null) {
-      throw new IllegalStateException("no file name on " + jar + ": not a cached artifact");
-    }
+    var fileName = ObjectTools.illegalStateNull(
+      jar.getFileName(),
+      "no file name on " + jar + ": not a cached artifact"
+    );
     return fileName.toString().replaceFirst("\\.jar$", ".pom");
   }
 

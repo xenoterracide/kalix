@@ -26,7 +26,7 @@ SPDX-License-Identifier: CC0-1.0
     <jspecify.version>1.0.1</jspecify.version>
     <errorprone.annotations.version>2.53.0</errorprone.annotations.version>
     <jsr305.version>3.0.2</jsr305.version>
-    <checker-qual.version>4.4.0</checker-qual.version>
+    <checker-qual.version>4.5.0</checker-qual.version>
     <logback-classic.version>1.6.8</logback-classic.version>
     <errorprone.core.version>2.53.0</errorprone.core.version>
     <nullaway.version>0.14.4</nullaway.version>

@@ -6,7 +6,7 @@ SPDX-License-Identifier: CC-BY-NC-SA-4.0
 
 # Design: the engine as domain objects
 
-Date: 2026-12-14. Status: awaiting approval.
+Date: 2026-12-14. Status: approved 2026-12-14.
 
 ## Intent
 
@@ -95,7 +95,10 @@ so no shared object could emerge.
 
 All type names and placements below are controller calls unless the
 human said otherwise. "Absorbs" lists the code the type replaces; the
-absorbed class is deleted by the end of its wave.
+absorbed class is deleted by the end of its wave. Plan-writing
+clarifications, approved with this doc: verbs take `JigTool` in their
+constructors from wave 2; `builtFacts` lives on `Workspace`; the test
+verb keeps a scan-only mode.
 
 ### lock module (`com.xenoterracide.kalyx.lock`, already exported)
 
@@ -127,11 +130,11 @@ absorbed class is deleted by the end of its wave.
   OPT or its value", "could not read the argfile F") byte-identical.
 - **`JigCache`** — everything known about jig's on-disk cache:
   `atUserDefault()` (XDG/user.home rules, "no user.home property"),
-  `artifactFile(pin)` (the two-segment namespace layout),
-  `cachedGav(jar)` (the `<origin>` purl read and all its messages),
-  `jarModuleName(jar)` ("could not read the module name of " + jar).
-  Absorbs `VerifyTools`' cache knowledge and `LockGenerator.cachedGav`
-  and `DescriptorTools.jarModuleName`.
+  `artifactFile(pin)` (the two-segment namespace layout), static
+  jar-level functions `cachedGav(jar)` (the `<origin>` purl read and
+  all its messages) and `jarModuleName(jar)` ("could not read the
+  module name of " + jar). Absorbs `VerifyTools`' cache knowledge and
+  `LockGenerator.cachedGav` and `DescriptorTools.jarModuleName`.
 - **`Bom`** — a parsed BOM: the constraints, the module pins via
   `JigTool` ("jig could not map G:A:V to a module", "the BOM maps two
   entries to module M"), the coverage check ("module R is required by M
@@ -146,18 +149,17 @@ absorbed class is deleted by the end of its wave.
   `Javac` with unobservable-requires stubs, the topological compile
   order with the cycle guard ("requires cycle in the workspace: "
   chain), the sibling-output computation, `compileAll(resolution)`
-  accumulating compiled siblings. Absorbs `DescriptorTools`,
-  `BuildVerb.workspaceModules`/`readModule`, `TestVerb.workspaceModules`
-  /`siblingClasses`, and `CompileOrder`'s sorting.
-- **`WorkspaceModule`** — one workspace module: directory name,
-  declared module name, main sources, descriptor facts. Owns
-  `builtFacts()` (the built `module-info.class` read; "no built classes
-  at F: run build before test") and the directory-must-match-module
-  validation ("src/D declares module M: its suite lives at
-  src/<module>/test/java, so the directory must be named after the
-  module"). Absorbs `DescriptorTools.WorkspaceDescriptor`,
-  `BuildVerb.WorkspaceModule`, `TestVerb.facts` and
-  `requireModuleNameMatchesDirectory`, and the duplicated `nameOf`.
+  accumulating compiled siblings, and `builtFacts(dir)` (the built
+  `module-info.class` read; "no built classes at F: run build before
+  test"). A scan-only mode serves the test verb: today's `test` lists
+  directories without compiling descriptors, and that must not change.
+  Absorbs `DescriptorTools`, `BuildVerb.workspaceModules`/`readModule`,
+  `TestVerb.workspaceModules`/`siblingClasses`/`facts`, and
+  `CompileOrder`'s sorting.
+- **`WorkspaceModule`** — one described workspace module: directory
+  name, source root, descriptor facts (the scan-only test path carries
+  no facts). Absorbs `DescriptorTools.WorkspaceDescriptor`,
+  `BuildVerb.WorkspaceModule`, and the duplicated `nameOf`.
 - **`LockGenerator`** — stays the public generation entry, now
   constructor-injected with `JigTool` and orchestrating `Bom`,
   `Resolver`, `JigCache`, `Workspace`. The closure's true-GAV mapping
@@ -171,15 +173,18 @@ absorbed class is deleted by the end of its wave.
 ### cli module (`com.xenoterracide.kalyx.cli`)
 
 - **`Suite`** — an aggregate, no longer a bare record: the definition
-  (name, patch set, reads, tool module; `defaultFor(facts, lock)` stays
-  the derivation) bound to its `WorkspaceModule` and the workspace's
-  out layout. `run(resolution, siblings, forkTimeout)` owns the empty-
-  suite skip, the no-framework failure ("the lock pins no artifacts: no
-  test framework for D's suite"), the patch compile via `Javac`
-  (`--patch-module`, conditional `--add-reads`, the "empty reads would
-  emit a malformed flag" guard), and the fork. Absorbs `TestVerb`'s
-  `runSuite`/`patchCompile`/`modulePath`/`testPackages`; the `SuiteRun`
-  record folds into it.
+  (name, patch set, reads, tool module; `defaultFor(dir, facts, lock)`
+  stays the derivation and gains the directory-must-match-module
+  validation: "src/D declares module M: its suite lives at
+  src/<module>/test/java, so the directory must be named after the
+  module") bound to its workspace. `run(workspace, dir, resolution,
+siblings, forkTimeout)` owns the empty-suite skip, the no-framework
+  failure ("the lock pins no artifacts: no test framework for D's
+  suite"), the patch compile via `Javac` (`--patch-module`, conditional
+  `--add-reads`, the "empty reads would emit a malformed flag" guard),
+  and the fork. Absorbs `TestVerb`'s `runSuite`/`patchCompile`/
+  `modulePath`/`testPackages`/`requireModuleNameMatchesDirectory`; the
+  `SuiteRun` record folds into it.
 - **`Fork`** — one suite's forked JVM as an object: constructor takes
   command, module, timeout; `run()` owns the process, the concurrent
   drain, the bounded wait, the kill, the bounded join, the best-effort
@@ -191,10 +196,11 @@ absorbed class is deleted by the end of its wave.
   unreadable; run lock") and `verify(lock)` re-digesting pins through
   `JigCache` ("sha256 mismatch for G:A:V: pinned P, actual A").
   Absorbs `VerifyTools`.
-- **Verbs** — `LockVerb`/`BuildVerb`/`TestVerb` keep their immutable
-  constructors (including the `forkTimeout` seam and its pinned
-  validation) and `execute()`. Bodies become thin scripts: locate
-  nothing, hold no private static webs, pass no `root` between statics.
+- **Verbs** — `LockVerb`/`BuildVerb`/`TestVerb` keep immutable
+  constructors, now with `JigTool` injected (including the
+  `forkTimeout` seam and its pinned validation) and `execute()`.
+  Bodies become thin scripts: locate nothing, hold no private static
+  webs, pass no `root` between statics.
 - **Rims** — `LockCommand`/`BuildCommand`/`TestCommand` are the
   composition root: the only `JigTool.locate()` call sites, injecting
   the located tool into the verbs. `TestCommand(Duration)` and the
@@ -206,18 +212,18 @@ absorbed class is deleted by the end of its wave.
 Assertions and expected messages never change. Mechanical re-pointing,
 renaming, and relocation are allowed and expected:
 
-| Today                                                               | Becomes                                                                                          |
-| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `ForkToolsIT` (cli IT)                                              | `ForkIT`: constructor + `run()`, same four scenarios                                             |
-| `VerifyToolsTest` (cli)                                             | `LockVerifierTest`: injected `JigCache` root replaces the static root parameter                  |
-| `DescriptorToolsTest` (lock)                                        | `WorkspaceTest` / `WorkspaceModuleTest`; `jarModuleName` cases move to `JigCacheTest`            |
-| `LockGeneratorTest` (lock)                                          | split: coverage to `BomTest`, `cachedGav` to `JigCacheTest`, `Argfile.parse` to `ResolutionTest` |
-| `CompileOrderTest` (cli)                                            | relocates to lock with the sort; may target `Workspace`'s order instead (builder call)           |
-| `BomToolsTest` (lock)                                               | `BomTest`                                                                                        |
-| `LockGeneratorIT` (lock IT)                                         | constructor re-point (`JigTool` injection), assertions unchanged                                 |
-| `TestVerbTest` (cli)                                                | unchanged: the `forkTimeout` validation pins stay                                                |
-| `MainTest`, `BuildCommandIT`, `LockCommandIT`, `TestCommandIT`      | unchanged: grammar, exits, messages are the pins                                                 |
-| `ErrorToolsTest`, `DigestToolsTest`, `JigToolTest`, `KalyxLockTest` | unchanged                                                                                        |
+| Today                                                               | Becomes                                                                                                                            |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `ForkToolsIT` (cli IT)                                              | `ForkIT`: constructor + `run()`, same four scenarios                                                                               |
+| `VerifyToolsTest` (cli)                                             | `LockVerifierTest`: injected `JigCache` root replaces the static root parameter                                                    |
+| `DescriptorToolsTest` (lock)                                        | `WorkspaceTest`; `jarModuleName` cases move to `JigCacheTest`                                                                      |
+| `LockGeneratorTest` (lock)                                          | split: coverage to `BomTest`, `cachedGav` to `JigCacheTest`, `Argfile.parse` to `ResolutionTest`; the file is deleted once emptied |
+| `CompileOrderTest` (cli)                                            | relocates to lock, targeting `Workspace`'s package-private order seam; expected orders and the cycle message unchanged             |
+| `BomToolsTest` (lock)                                               | `BomTest`                                                                                                                          |
+| `LockGeneratorIT` (lock IT)                                         | constructor re-point (`JigTool` injection), assertions unchanged                                                                   |
+| `TestVerbTest` (cli)                                                | mechanical constructor re-point (`JigTool` injected); the `forkTimeout` validation assertions stay                                 |
+| `MainTest`, `BuildCommandIT`, `LockCommandIT`, `TestCommandIT`      | unchanged: grammar, exits, messages are the pins                                                                                   |
+| `ErrorToolsTest`, `DigestToolsTest`, `JigToolTest`, `KalyxLockTest` | unchanged                                                                                                                          |
 
 ## Waves
 
@@ -229,25 +235,28 @@ and settle. No wave starts before the previous wave's verdict.
 1. **Gateways:** `Javac` (kills the triplication) and `Fork` (the
    process object). Call sites re-point; `ForkTools` deleted.
 2. **`Resolver` + `Resolution`:** one resolve, one argfile type,
-   try-with-resources lifecycle, `empty()` replaces the nulls.
-   `ResolveTools`, `Argfile`, and `BuildVerb.resolve` deleted.
+   try-with-resources lifecycle, `empty()` replaces the nulls. Verbs
+   take `JigTool` in their constructors and the rims become the
+   composition root. `ResolveTools`, `Argfile`, `BuildVerb.resolve`,
+   and cli's `Resolution` deleted.
 3. **`JigCache` + `LockVerifier`:** cache knowledge unified; the verify
    gate becomes an object. `VerifyTools` deleted.
 4. **`Workspace` + `WorkspaceModule` + `Bom`:** the domain core.
-   `DescriptorTools`, `BomTools`, and `LockGenerator`'s statics
-   deleted; `LockGenerator` is constructor-injected.
+   `DescriptorTools`, `BomTools`, `CompileOrder`, and `LockGenerator`'s
+   statics deleted.
 5. **`Suite` + thin verbs:** the aggregate remodel lands end-to-end;
    `TestVerb`'s static web deleted; the `docs/spec` corpus updated to
    the shipped model.
 
 ## Left to the builder
 
-- Exact constructor and method signatures; the per-type method names.
-- Whether the topological sort stays a package-private `CompileOrder`
-  collaborator of `Workspace` or folds in.
-- `Suite`'s binding shape (how definition meets `WorkspaceModule`).
-- How `Resolver` carries its two message contexts (label parameter or
-  two call shapes), and `Resolution`'s joined-string accessor names.
+- Exact constructor and method signatures beyond the ones the plan
+  pins; the per-type method names the plan does not pin.
+- Whether the topological sort stays a package-private order seam on
+  `Workspace` or folds fully into `compileAll` (the relocated tests
+  need a seam).
+- `Resolver`'s two message contexts as overloads or a label parameter.
+- `Resolution`'s joined-string accessor names.
 - `Javac`'s failure-label parameter shape.
 - Any test-seam detail not listed above, provided assertions and
   expected messages never change.

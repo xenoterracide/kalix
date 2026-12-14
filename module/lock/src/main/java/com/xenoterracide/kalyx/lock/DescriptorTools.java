@@ -18,9 +18,7 @@ import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
-import java.util.jar.JarFile;
 import java.util.regex.Pattern;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -292,33 +290,6 @@ public final class DescriptorTools {
       Files.delete(file);
     } catch (IOException e) {
       throw new UncheckedIOException("could not delete " + file, e);
-    }
-  }
-
-  /**
-   * Reads a jar's real module name from its {@code module-info.class}.
-   *
-   * @param jar the jar to read
-   * @return the module name, or empty when the jar has no compiled module descriptor — an
-   *         automatic-module jar, including a multi-release jar whose descriptor lives in a
-   *         versioned directory
-   * @throws UncheckedIOException when the jar cannot be opened or read
-   */
-  static Optional<String> jarModuleName(Path jar) {
-    try (var jarFile = new JarFile(jar.toFile())) {
-      return moduleDescriptorOf(jarFile).map(ModuleDescriptor::name);
-    } catch (IOException e) {
-      throw new UncheckedIOException("could not read the module name of " + jar, e);
-    }
-  }
-
-  private static Optional<ModuleDescriptor> moduleDescriptorOf(JarFile jarFile) throws IOException {
-    var entry = jarFile.getJarEntry("module-info.class");
-    if (entry == null) {
-      return Optional.empty();
-    }
-    try (var input = jarFile.getInputStream(entry)) {
-      return Optional.of(ModuleDescriptor.read(input));
     }
   }
 

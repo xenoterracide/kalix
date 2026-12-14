@@ -4,18 +4,13 @@
 
 package com.xenoterracide.kalyx.lock;
 
-import com.xenoterracide.tools.java.util.ObjectTools;
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.lang.module.ModuleFinder;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -26,10 +21,6 @@ import org.apache.logging.log4j.Logger;
 public final class LockGenerator {
 
   private static final String SCOPE = "product";
-
-  private static final Pattern ORIGIN = Pattern.compile("<origin>([^<]+)</origin>");
-
-  private static final Pattern ORIGIN_PURL = Pattern.compile("pkg:maven/([^/]+)/(.+)@([^@?]+)");
 
   private static final Logger LOG = LogManager.getLogger();
 
@@ -61,7 +52,7 @@ public final class LockGenerator {
    * @throws IllegalStateException when a BOM entry cannot be resolved or mapped, a descriptor
    *         requires a module the BOM, JDK, and workspace all fail to provide, or the closure
    *         cannot be extracted
-   * @throws UncheckedIOException when the engine's working files cannot be read or written
+   * @throws java.io.UncheckedIOException when the engine's working files cannot be read or written
    */
   public KalyxLock generate(Path projectRoot, Path bomPom) {
     Objects.requireNonNull(projectRoot, "projectRoot");
@@ -137,7 +128,7 @@ public final class LockGenerator {
   private static List<LockedArtifact> closure(JigTool jig, List<Path> modulePath) {
     var artifacts = new ArrayList<LockedArtifact>(modulePath.size());
     for (var jar : modulePath) {
-      var gav = cachedGav(jar);
+      var gav = JigCache.cachedGav(jar);
       artifacts.add(
         new LockedArtifact(
           SCOPE,
@@ -155,57 +146,13 @@ public final class LockGenerator {
   }
 
   private static String moduleName(JigTool jig, Path jar, BomConstraint gav) {
-    var fromJar = DescriptorTools.jarModuleName(jar);
+    var fromJar = JigCache.jarModuleName(jar);
     if (fromJar.isPresent()) {
       return fromJar.get();
     }
     return jig
       .lookupModule(gav.group(), gav.artifact(), gav.version())
       .orElseThrow(() -> new IllegalStateException("no module name for " + gav(gav) + " (jar " + jar + ")"));
-  }
-
-  /**
-   * Reads the true coordinates of a resolved jar from its sibling cache POM's {@code <origin>}
-   * purl — the only proven module-to-GAV source in jig's cache.
-   *
-   * @param jar the resolved jar, whose sibling {@code .pom} carries the origin
-   * @return the jar's Maven coordinates
-   * @throws IllegalStateException when the POM or its origin is missing or unparsable; the
-   *         message names the jar
-   * @throws UncheckedIOException when the sibling POM cannot be read; the message names the jar
-   */
-  static BomConstraint cachedGav(Path jar) {
-    var pom = jar.resolveSibling(pomName(jar));
-    var origin = readOrigin(pom, jar);
-    var purl = ORIGIN_PURL.matcher(origin);
-    if (!purl.matches()) {
-      throw new IllegalStateException("unparsable <origin> purl " + origin + " in " + namesJar(pom, jar));
-    }
-    return new BomConstraint(purl.group(1), purl.group(2), purl.group(3));
-  }
-
-  private static String pomName(Path jar) {
-    var fileName = ObjectTools.illegalStateNull(
-      jar.getFileName(),
-      "no file name on " + jar + ": not a cached artifact"
-    );
-    return fileName.toString().replaceFirst("\\.jar$", ".pom");
-  }
-
-  private static String readOrigin(Path pom, Path jar) {
-    try {
-      var origin = ORIGIN.matcher(Files.readString(pom));
-      if (!origin.find()) {
-        throw new IllegalStateException("no <origin> purl in " + namesJar(pom, jar) + " — jig's cache format changed");
-      }
-      return origin.group(1);
-    } catch (IOException e) {
-      throw new UncheckedIOException("could not read " + namesJar(pom, jar), e);
-    }
-  }
-
-  private static String namesJar(Path pom, Path jar) {
-    return pom + " of jar " + jar;
   }
 
   private static String gav(BomConstraint constraint) {

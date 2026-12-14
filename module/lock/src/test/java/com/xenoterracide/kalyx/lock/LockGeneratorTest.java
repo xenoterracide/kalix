@@ -4,22 +4,14 @@
 
 package com.xenoterracide.kalyx.lock;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 class LockGeneratorTest {
-
-  @TempDir
-  private Path tempDir;
 
   @Test
   void coverageCheckFailsNamingTheModuleWithNoBomConstraint() {
@@ -61,89 +53,5 @@ class LockGeneratorTest {
     );
 
     assertThatCode(() -> LockGenerator.checkBomCoverage(facts, Map.of())).doesNotThrowAnyException();
-  }
-
-  @Test
-  void cachedGavReadsTheOriginPurlOfTheSiblingPom() throws Exception {
-    var jar = this.tempDir.resolve("org.junit.jupiter-6.1.3.jar");
-    Files.writeString(
-      this.tempDir.resolve("org.junit.jupiter-6.1.3.pom"),
-      """
-      <project>
-        <properties>
-          <origin>pkg:maven/org.junit.jupiter/junit-jupiter@6.1.3</origin>
-        </properties>
-      </project>
-      """
-    );
-
-    assertThat(LockGenerator.cachedGav(jar)).isEqualTo(
-      new BomConstraint("org.junit.jupiter", "junit-jupiter", "6.1.3")
-    );
-  }
-
-  @Test
-  void cachedGavFailsNamingTheJarWhenTheOriginIsMissing() throws Exception {
-    var jar = this.tempDir.resolve("org.junit.jupiter-6.1.3.jar");
-    Files.writeString(this.tempDir.resolve("org.junit.jupiter-6.1.3.pom"), "<project><properties /></project>");
-
-    assertThatThrownBy(() -> LockGenerator.cachedGav(jar))
-      .isInstanceOf(IllegalStateException.class)
-      .hasMessageContaining(jar.toString());
-  }
-
-  @Test
-  void cachedGavFailsNamingTheJarWhenTheSiblingPomIsMissing() {
-    var jar = this.tempDir.resolve("org.junit.jupiter-6.1.3.jar");
-
-    assertThatThrownBy(() -> LockGenerator.cachedGav(jar))
-      .isInstanceOf(UncheckedIOException.class)
-      .hasMessageContaining(jar.toString());
-  }
-
-  @Test
-  void cachedGavFailsWhenTheOriginPurlCarriesAQualifierSuffix() throws Exception {
-    var jar = this.tempDir.resolve("org.junit.jupiter-6.1.3.jar");
-    Files.writeString(
-      this.tempDir.resolve("org.junit.jupiter-6.1.3.pom"),
-      """
-      <project>
-        <properties>
-          <origin>pkg:maven/org.junit.jupiter/junit-jupiter@6.1.3?repository=x</origin>
-        </properties>
-      </project>
-      """
-    );
-
-    assertThatThrownBy(() -> LockGenerator.cachedGav(jar))
-      .isInstanceOf(IllegalStateException.class)
-      .hasMessageContaining("unparsable <origin> purl")
-      .hasMessageContaining(jar.toString());
-  }
-
-  @Test
-  void cachedGavFailsWhenTheOriginPurlIsUnparsable() throws Exception {
-    var jar = this.tempDir.resolve("org.junit.jupiter-6.1.3.jar");
-    Files.writeString(
-      this.tempDir.resolve("org.junit.jupiter-6.1.3.pom"),
-      """
-      <project>
-        <properties>
-          <origin>garbage</origin>
-        </properties>
-      </project>
-      """
-    );
-
-    assertThatThrownBy(() -> LockGenerator.cachedGav(jar))
-      .isInstanceOf(IllegalStateException.class)
-      .hasMessageContaining(jar.toString());
-  }
-
-  @Test
-  void cachedGavFailsNamingTheJarWhenItHasNoFileName() {
-    assertThatThrownBy(() -> LockGenerator.cachedGav(Path.of("/")))
-      .isInstanceOf(IllegalStateException.class)
-      .hasMessage("no file name on /: not a cached artifact");
   }
 }

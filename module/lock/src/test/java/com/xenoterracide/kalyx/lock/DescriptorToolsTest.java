@@ -11,7 +11,6 @@ import com.xenoterracide.kalyx.lock.DescriptorTools.WorkspaceDescriptor;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -169,13 +168,6 @@ class DescriptorToolsTest {
     assertThatThrownBy(() -> DescriptorTools.read(this.tempDir, List.of()))
       .isInstanceOf(IllegalStateException.class)
       .hasMessageContaining("no module declaration");
-  }
-
-  @Test
-  void jarModuleNameFailsWhenTheJarCannotBeOpened() {
-    assertThatThrownBy(() -> DescriptorTools.jarModuleName(this.tempDir.resolve("no-such.jar")))
-      .isInstanceOf(UncheckedIOException.class)
-      .hasMessageContaining("no-such.jar");
   }
 
   private Path writeModule(String module, String... requires) throws IOException {

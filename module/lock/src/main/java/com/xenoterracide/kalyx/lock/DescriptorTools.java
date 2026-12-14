@@ -7,14 +7,11 @@ package com.xenoterracide.kalyx.lock;
 import com.xenoterracide.tools.java.util.ObjectTools;
 import java.io.File;
 import java.io.IOException;
-import java.io.PrintWriter;
-import java.io.StringWriter;
 import java.io.UncheckedIOException;
 import java.lang.module.ModuleDescriptor;
 import java.lang.module.ModuleFinder;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -25,7 +22,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.jar.JarFile;
 import java.util.regex.Pattern;
-import java.util.spi.ToolProvider;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -213,7 +209,7 @@ public final class DescriptorTools {
     args.add("-d");
     args.add(stubsRoot.resolve(OUTPUT_DIR).toString());
     sources.forEach(source -> args.add(source.toString()));
-    runJavac(args);
+    Javac.locate().run(args, "descriptor compile");
     return List.of(stubsRoot.resolve(OUTPUT_DIR));
   }
 
@@ -240,21 +236,7 @@ public final class DescriptorTools {
     args.add("-d");
     args.add(output.toString());
     scanned.forEach(descriptor -> args.add(descriptor.source().toString()));
-    runJavac(args);
-  }
-
-  private static void runJavac(List<String> args) {
-    var javac = ToolProvider.findFirst("javac").orElseThrow(() ->
-      new IllegalStateException("no javac ToolProvider on this JVM")
-    );
-    var out = new StringWriter();
-    var err = new StringWriter();
-    var start = System.nanoTime();
-    var code = javac.run(new PrintWriter(out), new PrintWriter(err), args.toArray(String[]::new));
-    LOG.debug("javac {} in {}", (Object) args, Duration.ofNanos(System.nanoTime() - start));
-    if (code != 0) {
-      throw new IllegalStateException("descriptor compile failed (exit " + code + "):\n" + out + err);
-    }
+    Javac.locate().run(args, "descriptor compile");
   }
 
   private static List<WorkspaceDescriptor> workspaceFacts(List<WorkspaceDescriptor> scanned, List<ModuleFacts> facts) {

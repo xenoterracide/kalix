@@ -5,6 +5,7 @@
 package com.xenoterracide.kalyx.cli;
 
 import com.xenoterracide.kalyx.lock.DescriptorTools;
+import com.xenoterracide.kalyx.lock.Javac;
 import com.xenoterracide.kalyx.lock.JigTool;
 import com.xenoterracide.kalyx.lock.KalyxLock;
 import com.xenoterracide.tools.java.util.ObjectTools;
@@ -15,12 +16,10 @@ import java.io.StringWriter;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Objects;
-import java.util.spi.ToolProvider;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
@@ -175,7 +174,7 @@ final class BuildVerb {
     args.add("-d");
     args.add(root.resolve(OUT_DIR).resolve(module.name()).resolve(CLASSES_DIR).toString());
     module.sources().forEach(source -> args.add(source.toString()));
-    runJavac(args);
+    Javac.locate().run(args, "build compile");
   }
 
   /**
@@ -241,20 +240,6 @@ final class BuildVerb {
   private static String nameOf(Path dir) {
     var name = ObjectTools.illegalStateNull(dir.getFileName(), "no name on " + dir + ": not a workspace module");
     return name.toString();
-  }
-
-  private static void runJavac(List<String> args) {
-    var javac = ToolProvider.findFirst("javac").orElseThrow(() ->
-      new IllegalStateException("no javac ToolProvider on this JVM")
-    );
-    var out = new StringWriter();
-    var err = new StringWriter();
-    var start = System.nanoTime();
-    var code = javac.run(new PrintWriter(out), new PrintWriter(err), args.toArray(String[]::new));
-    LOG.debug("javac {} in {}", (Object) args, Duration.ofNanos(System.nanoTime() - start));
-    if (code != 0) {
-      throw new IllegalStateException("build compile failed (exit " + code + "):\n" + out + err);
-    }
   }
 
   private static void delete(Path file) {

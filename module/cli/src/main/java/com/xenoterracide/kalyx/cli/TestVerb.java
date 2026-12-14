@@ -4,13 +4,12 @@
 
 package com.xenoterracide.kalyx.cli;
 
+import com.xenoterracide.kalyx.lock.Javac;
 import com.xenoterracide.kalyx.lock.KalyxLock;
 import com.xenoterracide.kalyx.lock.ModuleFacts;
 import com.xenoterracide.tools.java.util.ObjectTools;
 import java.io.File;
 import java.io.IOException;
-import java.io.PrintWriter;
-import java.io.StringWriter;
 import java.io.UncheckedIOException;
 import java.lang.module.ModuleDescriptor;
 import java.nio.file.Files;
@@ -19,7 +18,6 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.spi.ToolProvider;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
@@ -308,7 +306,7 @@ final class TestVerb {
     args.add("-d");
     args.add(run.testClasses().toString());
     sources.forEach(source -> args.add(source.toString()));
-    runJavac(args);
+    Javac.locate().run(args, "suite compile");
   }
 
   /**
@@ -381,20 +379,6 @@ final class TestVerb {
       }
     }
     return packages.stream().distinct().toList();
-  }
-
-  private static void runJavac(List<String> args) {
-    var javac = ToolProvider.findFirst("javac").orElseThrow(() ->
-      new IllegalStateException("no javac ToolProvider on this JVM")
-    );
-    var out = new StringWriter();
-    var err = new StringWriter();
-    var start = System.nanoTime();
-    var code = javac.run(new PrintWriter(out), new PrintWriter(err), args.toArray(String[]::new));
-    LOG.debug("javac {} in {}", (Object) args, Duration.ofNanos(System.nanoTime() - start));
-    if (code != 0) {
-      throw new IllegalStateException("suite compile failed (exit " + code + "):\n" + out + err);
-    }
   }
 
   /**

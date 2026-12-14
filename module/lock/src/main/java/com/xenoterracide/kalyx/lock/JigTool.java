@@ -31,7 +31,7 @@ public final class JigTool {
 
   private final ToolProvider tool;
 
-  private JigTool(ToolProvider tool) {
+  JigTool(ToolProvider tool) {
     this.tool = tool;
   }
 

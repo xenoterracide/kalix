@@ -9,6 +9,8 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -77,6 +79,32 @@ public final class Resolver {
     return args;
   }
 
+  private static Resolution parse(Path argfile) {
+    try {
+      return Resolution.parse(argfile);
+    } catch (IllegalStateException e) {
+      deleteAfterParseFailure(argfile, e);
+      throw e;
+    } catch (UncheckedIOException e) {
+      deleteAfterParseFailure(argfile, e);
+      throw e;
+    } catch (InvalidPathException e) {
+      deleteAfterParseFailure(argfile, e);
+      throw e;
+    } catch (SecurityException e) {
+      deleteAfterParseFailure(argfile, e);
+      throw e;
+    }
+  }
+
+  private static void deleteAfterParseFailure(Path argfile, Exception failure) {
+    try {
+      Files.delete(argfile);
+    } catch (IOException | SecurityException cleanup) {
+      failure.addSuppressed(cleanup);
+    }
+  }
+
   private Resolution run(List<String> requirements, String tempPrefix, String failureMessage) {
     if (requirements.isEmpty()) {
       return Resolution.empty();
@@ -93,7 +121,7 @@ public final class Resolver {
         Files.delete(argfile);
         throw new IllegalStateException("jig resolve failed (exit " + code + "):\n" + out + err);
       }
-      var resolved = Resolution.parse(argfile);
+      var resolved = parse(argfile);
       LOG.debug("the closure resolves {} root modules", resolved.addModules().size());
       return resolved;
     } catch (IOException e) {

@@ -27,7 +27,7 @@ class LockGeneratorIT {
   void generatesTheProductClosureOfTheCanonicalSampleProject() throws Exception {
     var root = SampleProjects.writeTo(this.tempDir);
 
-    var lock = new LockGenerator().generate(root, root.resolve(".config/klx/pom.xml"));
+    var lock = new LockGenerator(JigTool.locate()).generate(root, root.resolve(".config/klx/pom.xml"));
 
     assertThat(lock.find("product", "org.apache.commons.lang3")).hasValueSatisfying(pin -> {
       assertThat(pin.group()).isEqualTo("org.apache.commons");
@@ -71,7 +71,7 @@ class LockGeneratorIT {
     var copy = root.resolve(".config/klx/pom-no-lang3.xml");
     Files.writeString(copy, pruned);
 
-    assertThatThrownBy(() -> new LockGenerator().generate(root, copy))
+    assertThatThrownBy(() -> new LockGenerator(JigTool.locate()).generate(root, copy))
       .isInstanceOf(IllegalStateException.class)
       .hasMessageContaining("org.apache.commons.lang3")
       .hasMessageContaining("no BOM constraint");
@@ -89,7 +89,7 @@ class LockGeneratorIT {
       )
     );
 
-    var lock = new LockGenerator().generate(root, root.resolve(".config/klx/pom.xml"));
+    var lock = new LockGenerator(JigTool.locate()).generate(root, root.resolve(".config/klx/pom.xml"));
 
     assertThat(lock.find("product", "org.apache.commons.lang3")).isPresent();
     assertThat(lock.find("product", "java.logging")).isEmpty();
@@ -99,7 +99,7 @@ class LockGeneratorIT {
   void locksCleanWhenAModuleRequiresAWorkspaceSibling() throws Exception {
     var root = SampleProjects.writeSiblingsTo(this.tempDir);
 
-    var lock = new LockGenerator().generate(root, root.resolve(".config/klx/pom.xml"));
+    var lock = new LockGenerator(JigTool.locate()).generate(root, root.resolve(".config/klx/pom.xml"));
 
     // externals-only pinning unchanged: the workspace compiles the sibling, so it carries no GAV
     assertThat(lock.find("product", "com.example.provider")).isEmpty();

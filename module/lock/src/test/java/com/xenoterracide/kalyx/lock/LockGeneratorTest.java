@@ -146,41 +146,4 @@ class LockGeneratorTest {
       .isInstanceOf(IllegalStateException.class)
       .hasMessage("no file name on /: not a cached artifact");
   }
-
-  @Test
-  void parseReadsTheModulePathAndRootModules() throws Exception {
-    var argfile = this.tempDir.resolve("resolve.args");
-    Files.writeString(
-      argfile,
-      """
-      --module-path
-      /cache/one.jar:/cache/two.jar
-      --add-modules
-      org.junit.jupiter,org.junit.platform.console
-      """
-    );
-
-    var parsed = Argfile.parse(argfile);
-
-    assertThat(parsed.modulePath()).containsExactly(Path.of("/cache/one.jar"), Path.of("/cache/two.jar"));
-    assertThat(parsed.addModules()).containsExactly("org.junit.jupiter", "org.junit.platform.console");
-  }
-
-  @Test
-  void parseFailsWhenTheOptionIsMissing() throws Exception {
-    var argfile = this.tempDir.resolve("resolve.args");
-    Files.writeString(argfile, "--add-modules\norg.junit.jupiter\n");
-
-    assertThatThrownBy(() -> Argfile.parse(argfile))
-      .isInstanceOf(IllegalStateException.class)
-      .hasMessageContaining(argfile.toString())
-      .hasMessageContaining("--module-path");
-  }
-
-  @Test
-  void parseFailsWhenTheFileIsUnreadable() {
-    assertThatThrownBy(() -> Argfile.parse(this.tempDir.resolve("no-such.args")))
-      .isInstanceOf(UncheckedIOException.class)
-      .hasMessageContaining("no-such.args");
-  }
 }

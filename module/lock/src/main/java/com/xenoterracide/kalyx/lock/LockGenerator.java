@@ -33,6 +33,17 @@ public final class LockGenerator {
 
   private static final Logger LOG = LogManager.getLogger();
 
+  private final JigTool jig;
+
+  /**
+   * Binds the generator to jig.
+   *
+   * @param jig the engine's jig tool
+   */
+  public LockGenerator(JigTool jig) {
+    this.jig = Objects.requireNonNull(jig, "jig");
+  }
+
   /**
    * Generates the lock of a project from its BOM constraints, writing nothing.
    *
@@ -57,13 +68,13 @@ public final class LockGenerator {
     Objects.requireNonNull(bomPom, "bomPom");
     LOG.info("generating the lock of {}", projectRoot);
     var constraints = BomTools.read(bomPom);
-    var jig = JigTool.locate();
-    var pins = pinModules(jig, constraints);
-    var argfile = pins.isEmpty() ? Argfile.empty() : ResolveTools.resolve(jig, pins);
-    var bom = bomModules(jig, pins, argfile);
-    var descriptors = DescriptorTools.read(projectRoot, bom.jars());
-    checkBomCoverage(descriptors, bom.gavs());
-    return new KalyxLock(closure(jig, argfile.modulePath()));
+    var pins = pinModules(this.jig, constraints);
+    try (var resolution = new Resolver(this.jig).resolve(pins)) {
+      var bom = bomModules(this.jig, pins, resolution);
+      var descriptors = DescriptorTools.read(projectRoot, bom.jars());
+      checkBomCoverage(descriptors, bom.gavs());
+      return new KalyxLock(closure(this.jig, resolution.modulePath()));
+    }
   }
 
   private static Map<String, BomConstraint> pinModules(JigTool jig, List<BomConstraint> constraints) {
@@ -79,11 +90,11 @@ public final class LockGenerator {
     return pins;
   }
 
-  private static BomModules bomModules(JigTool jig, Map<String, BomConstraint> pins, Argfile argfile) {
+  private static BomModules bomModules(JigTool jig, Map<String, BomConstraint> pins, Resolution resolution) {
     var gavs = new LinkedHashMap<String, BomConstraint>();
     var jars = new ArrayList<Path>();
     pins.forEach((module, pin) -> {
-      var jar = pinJar(argfile.modulePath(), module, pin);
+      var jar = resolution.jarFor(module, pin.version());
       var name = moduleName(jig, jar, pin);
       if (gavs.putIfAbsent(name, pin) != null) {
         throw new IllegalStateException("two BOM entries provide module " + name);
@@ -91,22 +102,6 @@ public final class LockGenerator {
       jars.add(jar);
     });
     return new BomModules(gavs, List.copyOf(jars));
-  }
-
-  private static Path pinJar(List<Path> modulePath, String module, BomConstraint pin) {
-    var expected = module + "-" + pin.version() + ".jar";
-    return modulePath
-      .stream()
-      .filter(path -> named(path, expected))
-      .findFirst()
-      .orElseThrow(() ->
-        new IllegalStateException("jig's cache provided no jar for module " + module + " @" + pin.version())
-      );
-  }
-
-  private static boolean named(Path path, String fileName) {
-    var name = path.getFileName();
-    return name != null && name.toString().equals(fileName);
   }
 
   /**

@@ -4,6 +4,7 @@
 
 package com.xenoterracide.kalyx.cli;
 
+import com.xenoterracide.kalyx.lock.JigTool;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Objects;
@@ -51,7 +52,7 @@ final class TestCommand implements Callable<Integer> {
   @Override
   public Integer call() {
     var root = Objects.requireNonNull(this.projectRoot, "projectRoot");
-    new TestVerb(root, this.forkTimeout).execute();
+    new TestVerb(root, JigTool.locate(), this.forkTimeout).execute();
     return ExitCode.OK.value();
   }
 }

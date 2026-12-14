@@ -5,8 +5,11 @@
 package com.xenoterracide.kalyx.cli;
 
 import com.xenoterracide.kalyx.lock.Javac;
+import com.xenoterracide.kalyx.lock.JigTool;
 import com.xenoterracide.kalyx.lock.KalyxLock;
 import com.xenoterracide.kalyx.lock.ModuleFacts;
+import com.xenoterracide.kalyx.lock.Resolution;
+import com.xenoterracide.kalyx.lock.Resolver;
 import com.xenoterracide.tools.java.util.ObjectTools;
 import java.io.File;
 import java.io.IOException;
@@ -20,7 +23,6 @@ import java.util.List;
 import java.util.Objects;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import org.jspecify.annotations.Nullable;
 
 /**
  * The test verb's engine: it patch-compiles each workspace module's whitebox suite into the
@@ -70,15 +72,18 @@ final class TestVerb {
 
   private final Path root;
 
+  private final JigTool jig;
+
   private final Duration forkTimeout;
 
   /**
    * Binds the verb to a project root and the default bound on each suite fork's lifetime.
    *
    * @param root the project root, the verb's one input
+   * @param jig the engine's jig tool
    */
-  TestVerb(Path root) {
-    this(root, DEFAULT_FORK_TIMEOUT);
+  TestVerb(Path root, JigTool jig) {
+    this(root, jig, DEFAULT_FORK_TIMEOUT);
   }
 
   /**
@@ -88,11 +93,13 @@ final class TestVerb {
    * flag.
    *
    * @param root the project root, the verb's one input
+   * @param jig the engine's jig tool
    * @param forkTimeout the bound on each suite fork's lifetime, must be positive
    * @throws IllegalArgumentException when the bound is null, zero, or negative
    */
-  TestVerb(Path root, Duration forkTimeout) {
+  TestVerb(Path root, JigTool jig, Duration forkTimeout) {
     this.root = Objects.requireNonNull(root, "root").toAbsolutePath().normalize();
+    this.jig = Objects.requireNonNull(jig, "jig");
     this.forkTimeout = ObjectTools.illegalArgumentNull(forkTimeout, "forkTimeout");
     if (forkTimeout.isZero() || forkTimeout.isNegative()) {
       throw new IllegalArgumentException("forkTimeout must be positive: " + forkTimeout);
@@ -122,18 +129,13 @@ final class TestVerb {
    * @throws UncheckedIOException when the workspace cannot be walked
    */
   private void test(KalyxLock lock) {
-    var argfile = lock.artifacts().isEmpty() ? null : BuildVerb.resolve(lock);
-    try {
+    try (var resolution = new Resolver(this.jig).resolve(lock.artifacts())) {
       var dirs = workspaceModules(this.root);
       for (var dir : dirs) {
-        this.runSuite(lock, argfile, dir, siblingClasses(this.root, dirs, dir));
+        this.runSuite(lock, resolution, dir, siblingClasses(this.root, dirs, dir));
       }
     } catch (IOException e) {
       throw new UncheckedIOException("could not test the workspace of " + this.root, e);
-    } finally {
-      if (argfile != null) {
-        delete(argfile);
-      }
     }
   }
 
@@ -161,14 +163,14 @@ final class TestVerb {
    * the module, fork the tool module against the patched module.
    *
    * @param lock the project's verified lock
-   * @param argfile jig's compile-time argfile, or null when the lock pins no artifacts
+   * @param resolution the lock's resolved closure, empty when the lock pins no artifacts
    * @param dir the module's source directory name under {@code src}
    * @param siblings the module's compiled workspace siblings' output directories
    * @throws IOException when the suite's sources cannot be walked
    * @throws IllegalStateException when the module was never built, pins no framework, or its
    *         directory is not named after the module
    */
-  private void runSuite(KalyxLock lock, @Nullable Path argfile, String dir, List<Path> siblings) throws IOException {
+  private void runSuite(KalyxLock lock, Resolution resolution, String dir, List<Path> siblings) throws IOException {
     var facts = facts(this.root, dir);
     requireModuleNameMatchesDirectory(facts, dir);
     var suite = Suite.defaultFor(facts, lock);
@@ -178,12 +180,12 @@ final class TestVerb {
       // the module's suite is empty: nothing to patch, compile, or fork
       return;
     }
-    if (argfile == null) {
+    if (resolution.isEmpty()) {
       throw new IllegalStateException("the lock pins no artifacts: no test framework for " + dir + "'s suite");
     }
     var built = this.root.resolve(OUT_DIR).resolve(dir).resolve(CLASSES_DIR);
     var testClasses = this.root.resolve(OUT_DIR).resolve(dir).resolve(TEST_CLASSES_DIR);
-    var run = new SuiteRun(facts.module(), built, testClasses, argfile, Resolution.of(argfile), siblings);
+    var run = new SuiteRun(facts.module(), built, testClasses, resolution, siblings);
     LOG.info("testing the suite of {}", facts.module());
     patchCompile(run, patchSet, sources, suite);
     fork(run, sources, suite, patchSet, this.forkTimeout);
@@ -293,7 +295,7 @@ final class TestVerb {
    */
   private static void patchCompile(SuiteRun run, Path patchSet, List<Path> sources, Suite suite) {
     var args = new ArrayList<String>();
-    args.add("@" + run.argfile());
+    args.addAll(run.resolution().externalArgs());
     args.add(MODULE_PATH_OPTION);
     args.add(modulePath(run));
     args.add("--patch-module");
@@ -324,11 +326,11 @@ final class TestVerb {
    */
   private static void fork(SuiteRun run, List<Path> sources, Suite suite, Path patchSet, Duration forkTimeout) {
     var args = new ArrayList<String>();
-    args.add("@" + run.argfile());
+    args.addAll(run.resolution().externalArgs());
     args.add(MODULE_PATH_OPTION);
     args.add(modulePath(run));
     args.add(ADD_MODULES_OPTION);
-    args.add(run.resolution().addModules() + MODULE_SEPARATOR + run.module());
+    args.add(run.resolution().joinedAddModules(run.module()));
     args.add("--patch-module");
     args.add(run.module() + VALUE_SEPARATOR + run.testClasses());
     if (!suite.reads().isEmpty()) {
@@ -356,11 +358,10 @@ final class TestVerb {
    * @return the module path the patch compile and the fork share
    */
   private static String modulePath(SuiteRun run) {
-    var entries = new ArrayList<String>();
-    entries.add(run.resolution().modulePath());
-    entries.add(run.built().toString());
-    run.siblings().forEach(sibling -> entries.add(sibling.toString()));
-    return String.join(File.pathSeparator, entries);
+    var extra = new ArrayList<Path>();
+    extra.add(run.built());
+    extra.addAll(run.siblings());
+    return run.resolution().joinedModulePath(extra);
   }
 
   /**
@@ -404,30 +405,14 @@ final class TestVerb {
     return Path.of(home).resolve("bin").resolve(JAVA_BIN);
   }
 
-  private static void delete(Path file) {
-    try {
-      Files.delete(file);
-    } catch (IOException e) {
-      throw new UncheckedIOException("could not delete the argfile " + file, e);
-    }
-  }
-
   /**
    * One suite's fork context: the identities and paths the patch compile and the run share.
    *
    * @param module the module's JPMS name, the fork's flag identity
    * @param built the module's built production classes, a module-path entry
    * @param testClasses the suite's compiled classes, the runtime patch
-   * @param argfile jig's compile-time argfile, restated by both commands
    * @param resolution the argfile's module path and root modules, restated by the fork
    * @param siblings the compiled workspace siblings' output directories, module-path entries
    */
-  private record SuiteRun(
-    String module,
-    Path built,
-    Path testClasses,
-    Path argfile,
-    Resolution resolution,
-    List<Path> siblings
-  ) {}
+  private record SuiteRun(String module, Path built, Path testClasses, Resolution resolution, List<Path> siblings) {}
 }

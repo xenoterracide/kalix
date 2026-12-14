@@ -4,6 +4,7 @@
 
 package com.xenoterracide.kalyx.cli;
 
+import com.xenoterracide.kalyx.lock.JigTool;
 import com.xenoterracide.kalyx.lock.LockGenerator;
 import java.nio.file.Path;
 import java.util.Objects;
@@ -22,13 +23,17 @@ final class LockVerb {
 
   private final Path root;
 
+  private final JigTool jig;
+
   /**
-   * Binds the verb to a project root.
+   * Binds the verb to a project root and jig.
    *
    * @param root the project root, the verb's one input
+   * @param jig the engine's jig tool
    */
-  LockVerb(Path root) {
+  LockVerb(Path root, JigTool jig) {
     this.root = Objects.requireNonNull(root, "root").toAbsolutePath().normalize();
+    this.jig = Objects.requireNonNull(jig, "jig");
   }
 
   /**
@@ -39,7 +44,7 @@ final class LockVerb {
    * @throws java.io.UncheckedIOException when the lock cannot be written
    */
   void execute() {
-    var lock = new LockGenerator().generate(this.root, this.root.resolve(BOM_POM));
+    var lock = new LockGenerator(this.jig).generate(this.root, this.root.resolve(BOM_POM));
     lock.write(this.root.resolve(LOCK_FILE));
   }
 }

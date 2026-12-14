@@ -4,6 +4,7 @@
 
 package com.xenoterracide.kalyx.cli;
 
+import com.xenoterracide.kalyx.lock.JigTool;
 import java.nio.file.Path;
 import java.util.Objects;
 import java.util.concurrent.Callable;
@@ -34,7 +35,7 @@ final class LockCommand implements Callable<Integer> {
   @Override
   public Integer call() {
     var root = Objects.requireNonNull(this.projectRoot, "projectRoot");
-    new LockVerb(root).execute();
+    new LockVerb(root, JigTool.locate()).execute();
     return ExitCode.OK.value();
   }
 }

@@ -8,6 +8,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.xenoterracide.kalyx.lock.AdvisoryState;
+import com.xenoterracide.kalyx.lock.JigCache;
 import com.xenoterracide.kalyx.lock.KalyxLock;
 import com.xenoterracide.kalyx.lock.LockedArtifact;
 import java.io.IOException;
@@ -21,7 +22,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-class VerifyToolsTest {
+class LockVerifierTest {
 
   @TempDir
   private Path tempDir;
@@ -32,7 +33,7 @@ class VerifyToolsTest {
     cachedFixture(modulesRoot, "tampered");
     var lock = new KalyxLock(List.of(pin(sha256("locked"))));
 
-    assertThatThrownBy(() -> VerifyTools.verify(lock, modulesRoot))
+    assertThatThrownBy(() -> new LockVerifier(new JigCache(modulesRoot)).verify(lock))
       .isInstanceOf(IllegalStateException.class)
       .hasMessageContaining("com.example.fixture:fixture-api:1.0.0");
   }
@@ -43,13 +44,13 @@ class VerifyToolsTest {
     cachedFixture(modulesRoot, "locked");
     var lock = new KalyxLock(List.of(pin(sha256("locked"))));
 
-    assertThatCode(() -> VerifyTools.verify(lock, modulesRoot)).doesNotThrowAnyException();
+    assertThatCode(() -> new LockVerifier(new JigCache(modulesRoot)).verify(lock)).doesNotThrowAnyException();
   }
 
   @Test
   void readLockThrowsMissingLockNamingTheFixWhenTheLockFileIsAbsent() {
-    assertThatThrownBy(() -> VerifyTools.readLock(this.tempDir.resolve("kalyx.lock")))
-      .isInstanceOf(VerifyTools.MissingLockException.class)
+    assertThatThrownBy(() -> LockVerifier.readLock(this.tempDir.resolve("kalyx.lock")))
+      .isInstanceOf(LockVerifier.MissingLockException.class)
       .hasMessage("kalyx.lock missing or unreadable; run lock");
   }
 
@@ -58,8 +59,8 @@ class VerifyToolsTest {
     var lockFile = this.tempDir.resolve("kalyx.lock");
     Files.writeString(lockFile, "not a lock");
 
-    assertThatThrownBy(() -> VerifyTools.readLock(lockFile))
-      .isInstanceOf(VerifyTools.MissingLockException.class)
+    assertThatThrownBy(() -> LockVerifier.readLock(lockFile))
+      .isInstanceOf(LockVerifier.MissingLockException.class)
       .hasMessage("kalyx.lock missing or unreadable; run lock");
   }
 

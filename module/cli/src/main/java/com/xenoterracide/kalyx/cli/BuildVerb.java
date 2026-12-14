@@ -6,6 +6,7 @@ package com.xenoterracide.kalyx.cli;
 
 import com.xenoterracide.kalyx.lock.DescriptorTools;
 import com.xenoterracide.kalyx.lock.Javac;
+import com.xenoterracide.kalyx.lock.JigCache;
 import com.xenoterracide.kalyx.lock.JigTool;
 import com.xenoterracide.kalyx.lock.KalyxLock;
 import com.xenoterracide.kalyx.lock.Resolution;
@@ -74,8 +75,8 @@ final class BuildVerb {
    */
   void execute() {
     LOG.info("building {}", this.root);
-    var lock = VerifyTools.readLock(this.root.resolve(LOCK_FILE));
-    VerifyTools.verify(lock);
+    var lock = LockVerifier.readLock(this.root.resolve(LOCK_FILE));
+    new LockVerifier(JigCache.atUserDefault()).verify(lock);
     this.build(lock);
   }
 

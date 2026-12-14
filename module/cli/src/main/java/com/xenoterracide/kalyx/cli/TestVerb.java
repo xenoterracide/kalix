@@ -5,6 +5,7 @@
 package com.xenoterracide.kalyx.cli;
 
 import com.xenoterracide.kalyx.lock.Javac;
+import com.xenoterracide.kalyx.lock.JigCache;
 import com.xenoterracide.kalyx.lock.JigTool;
 import com.xenoterracide.kalyx.lock.KalyxLock;
 import com.xenoterracide.kalyx.lock.ModuleFacts;
@@ -116,8 +117,8 @@ final class TestVerb {
    */
   void execute() {
     LOG.info("testing {}", this.root);
-    var lock = VerifyTools.readLock(this.root.resolve(LOCK_FILE));
-    VerifyTools.verify(lock);
+    var lock = LockVerifier.readLock(this.root.resolve(LOCK_FILE));
+    new LockVerifier(JigCache.atUserDefault()).verify(lock);
     this.test(lock);
   }
 

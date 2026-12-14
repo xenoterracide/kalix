@@ -18,29 +18,43 @@ import org.apache.logging.log4j.Logger;
  * child that fills the pipe buffer and wedges cannot deadlock the parent — untrusted suite
  * code can never hang the verb, not even by dying while a descendant inherits the pipe.
  */
-final class ForkTools {
+final class Fork {
 
   /** how long the parent waits for the output reader after killing a wedged fork. */
   private static final Duration READER_JOIN_BOUND = Duration.ofSeconds(5);
 
   private static final Logger LOG = LogManager.getLogger();
 
-  private ForkTools() {}
+  private final List<String> command;
+
+  private final String module;
+
+  private final Duration timeout;
 
   /**
-   * Runs the command in a fresh JVM and waits, bounded, for its exit.
+   * Binds a suite fork to its command and lifetime bound.
    *
    * @param command the launcher command, the JVM binary first
    * @param module the suite's module, naming the fork in every error
    * @param timeout the bound on the fork's lifetime, must be positive
+   */
+  Fork(List<String> command, String module, Duration timeout) {
+    this.command = command;
+    this.module = module;
+    this.timeout = timeout;
+  }
+
+  /**
+   * Runs the command in a fresh JVM and waits, bounded, for its exit.
+   *
    * @throws IllegalStateException when the fork does not exit within the timeout, naming the
    *         suite and the timeout, exits nonzero, with its output, the wait is interrupted, or
    *         its output drain outlives {@link #READER_JOIN_BOUND} after the fork's exit — a
    *         lingering descendant holds the pipe — after the fork is destroyed where it applies
    * @throws UncheckedIOException when the JVM cannot be forked or its output cannot be read
    */
-  static void run(List<String> command, String module, Duration timeout) {
-    var process = start(command);
+  void run() {
+    var process = this.start();
     var output = new AtomicReference<String>();
     var readFailure = new AtomicReference<IOException>();
     // the drain must be concurrent with the wait: a sequential reader hands a wedged child
@@ -49,15 +63,15 @@ final class ForkTools {
       .daemon()
       .start(() -> readInto(process, output, readFailure));
     try {
-      if (!process.waitFor(timeout)) {
-        failTimedOut(process, reader, module, timeout);
+      if (!process.waitFor(this.timeout)) {
+        this.failTimedOut(process, reader);
       }
-      complete(process, reader, readFailure, output, module);
+      this.complete(process, reader, readFailure, output);
     } catch (InterruptedException e) {
       // the parent is going down: an abandoned fork must not outlive its waiter
       process.destroyForcibly();
       Thread.currentThread().interrupt();
-      throw new IllegalStateException("interrupted while waiting for the suite fork of " + module, e);
+      throw new IllegalStateException("interrupted while waiting for the suite fork of " + this.module, e);
     }
   }
 
@@ -67,37 +81,29 @@ final class ForkTools {
    *
    * @param process the fork that did not exit in time
    * @param reader the fork's drain thread
-   * @param module the suite's module, naming the error
-   * @param timeout the bound the fork outlived
    * @throws InterruptedException when the reader join is interrupted
    */
-  private static void failTimedOut(
-    Process process,
-    Thread reader,
-    String module,
-    Duration timeout
-  ) throws InterruptedException {
-    LOG.debug("the fork of {} did not exit within {}: destroying it", module, timeout);
+  private void failTimedOut(Process process, Thread reader) throws InterruptedException {
+    LOG.debug("the fork of {} did not exit within {}: destroying it", this.module, this.timeout);
     process.destroyForcibly();
     // the destroyed fork is dead, so a still-blocked reader holds nothing left to report:
     // abandoned as a daemon, it dies with the pipe it is stuck on
     joinBriefly(reader);
-    throw new IllegalStateException("the suite of " + module + " did not exit within " + timeout);
+    throw new IllegalStateException("the suite of " + this.module + " did not exit within " + this.timeout);
   }
 
   /**
    * Starts the forked JVM with its output merged.
    *
-   * @param command the launcher command, the JVM binary first
    * @return the started child
    * @throws UncheckedIOException when the JVM cannot be forked
    */
-  private static Process start(List<String> command) {
-    LOG.debug("forking {}", (Object) command);
+  private Process start() {
+    LOG.debug("forking {}", (Object) this.command);
     try {
-      return new ProcessBuilder(command).redirectErrorStream(true).start();
+      return new ProcessBuilder(this.command).redirectErrorStream(true).start();
     } catch (IOException e) {
-      throw new UncheckedIOException("could not fork " + command.getFirst(), e);
+      throw new UncheckedIOException("could not fork " + this.command.getFirst(), e);
     }
   }
 
@@ -113,18 +119,17 @@ final class ForkTools {
    * @param reader the fork's drain thread
    * @param readFailure the drain's captured failure
    * @param output the drained output
-   * @param module the suite's module, naming the error
    * @throws IllegalStateException when the drain outlives the bound — a lingering descendant
    *         holds the output pipe — or the fork exits nonzero, with its output
    * @throws InterruptedException when the join is interrupted
    */
-  private static void complete(
+  private void complete(
     Process process,
     Thread reader,
     AtomicReference<IOException> readFailure,
-    AtomicReference<String> output,
-    String module
+    AtomicReference<String> output
   ) throws InterruptedException {
+    var module = this.module;
     if (!joinBriefly(reader)) {
       LOG.debug("the drain of {} did not finish within {}: closing the pipe best-effort", module, READER_JOIN_BOUND);
       closeBestEffort(process);

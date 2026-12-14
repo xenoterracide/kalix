@@ -383,7 +383,7 @@ final class TestVerb {
 
   /**
    * Forks the JVM binary through the bounded fork: the isolation contract — concurrent drain,
-   * timed wait, kill on timeout — is {@link ForkTools}'s.
+   * timed wait, kill on timeout — is {@link Fork}'s.
    *
    * @param args the launcher arguments after the binary
    * @param module the suite's module, naming the fork in every error
@@ -396,7 +396,7 @@ final class TestVerb {
     var command = new ArrayList<String>(args.size() + 1);
     command.add(javaBinary().toString());
     command.addAll(args);
-    ForkTools.run(command, module, timeout);
+    new Fork(command, module, timeout).run();
   }
 
   private static Path javaBinary() {

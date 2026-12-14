@@ -85,8 +85,8 @@ final class BuildVerb {
     }
     var argfile = resolve(lock);
     try {
-      // the argfile carries the closure's --module-path and --add-modules, the spike's javac shape
-      compile(this.root, List.of("@" + argfile), Closure.of(argfile));
+      // the argfile carries the resolution's --module-path and --add-modules, the spike's javac shape
+      compile(this.root, List.of("@" + argfile), Resolution.of(argfile));
     } finally {
       delete(argfile);
     }
@@ -142,20 +142,20 @@ final class BuildVerb {
    * @param root the project root holding {@code src/<module>/main/java}
    * @param externalArgs the compile options before the sources: the closure's argfile, or
    *        nothing when the lock pins no artifacts
-   * @param closure the argfile's module path, restated when siblings join it, or null when the
-   *        lock pins no artifacts
+   * @param resolution the argfile's module path, restated when siblings join it, or null when
+   *        the lock pins no artifacts
    * @throws IllegalStateException when a workspace declares no modules, a requires cycle forms,
    *         or a compile fails
    * @throws UncheckedIOException when the workspace cannot be walked
    */
-  private static void compile(Path root, List<String> externalArgs, @Nullable Closure closure) {
+  private static void compile(Path root, List<String> externalArgs, @Nullable Resolution resolution) {
     try {
       var byDir = new HashMap<String, WorkspaceModule>();
       workspaceModules(root).forEach(module -> byDir.put(module.name(), module));
       var compiled = new ArrayList<Path>();
       for (var dir : CompileOrder.dependencyDirs(DescriptorTools.readWorkspace(root, List.of()))) {
         var module = Objects.requireNonNull(byDir.get(dir), "no sources for src/" + dir);
-        compileModule(root, externalArgs, module, compiled, closure);
+        compileModule(root, externalArgs, module, compiled, resolution);
         compiled.add(root.resolve(OUT_DIR).resolve(dir).resolve(CLASSES_DIR));
       }
     } catch (IOException e) {
@@ -168,10 +168,10 @@ final class BuildVerb {
     List<String> externalArgs,
     WorkspaceModule module,
     List<Path> siblings,
-    @Nullable Closure closure
+    @Nullable Resolution resolution
   ) {
     var args = new ArrayList<String>(externalArgs);
-    appendModulePath(args, closure, siblings);
+    appendModulePath(args, resolution, siblings);
     args.add("-d");
     args.add(root.resolve(OUT_DIR).resolve(module.name()).resolve(CLASSES_DIR).toString());
     module.sources().forEach(source -> args.add(source.toString()));
@@ -179,21 +179,21 @@ final class BuildVerb {
   }
 
   /**
-   * Appends the compile's module path: the closure's jars restated, then the already-compiled
+   * Appends the compile's module path: the resolution's jars restated, then the already-compiled
    * siblings' output directories. The command line's value wins over the argfile's own, the
    * shape the test seam's patch compile proved.
    *
    * @param args the compile options being built
-   * @param closure the argfile's module path, or null when the lock pins no artifacts
+   * @param resolution the argfile's module path, or null when the lock pins no artifacts
    * @param siblings the already-compiled siblings' output directories
    */
-  private static void appendModulePath(List<String> args, @Nullable Closure closure, List<Path> siblings) {
-    if (closure == null && siblings.isEmpty()) {
+  private static void appendModulePath(List<String> args, @Nullable Resolution resolution, List<Path> siblings) {
+    if (resolution == null && siblings.isEmpty()) {
       return;
     }
     var entries = new ArrayList<String>();
-    if (closure != null) {
-      entries.add(closure.modulePath());
+    if (resolution != null) {
+      entries.add(resolution.modulePath());
     }
     siblings.forEach(sibling -> entries.add(sibling.toString()));
     args.add(MODULE_PATH_OPTION);

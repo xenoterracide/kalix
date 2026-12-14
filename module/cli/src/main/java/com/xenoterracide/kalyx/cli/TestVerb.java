@@ -185,7 +185,7 @@ final class TestVerb {
     }
     var built = this.root.resolve(OUT_DIR).resolve(dir).resolve(CLASSES_DIR);
     var testClasses = this.root.resolve(OUT_DIR).resolve(dir).resolve(TEST_CLASSES_DIR);
-    var run = new SuiteRun(facts.module(), built, testClasses, argfile, Closure.of(argfile), siblings);
+    var run = new SuiteRun(facts.module(), built, testClasses, argfile, Resolution.of(argfile), siblings);
     LOG.info("testing the suite of {}", facts.module());
     patchCompile(run, patchSet, sources, suite);
     fork(run, sources, suite, patchSet, this.forkTimeout);
@@ -330,7 +330,7 @@ final class TestVerb {
     args.add(MODULE_PATH_OPTION);
     args.add(modulePath(run));
     args.add(ADD_MODULES_OPTION);
-    args.add(run.closure().addModules() + MODULE_SEPARATOR + run.module());
+    args.add(run.resolution().addModules() + MODULE_SEPARATOR + run.module());
     args.add("--patch-module");
     args.add(run.module() + VALUE_SEPARATOR + run.testClasses());
     if (!suite.reads().isEmpty()) {
@@ -351,7 +351,7 @@ final class TestVerb {
   }
 
   /**
-   * The suite's full module path: the closure's jars, the module's built classes, and its
+   * The suite's full module path: the resolution's jars, the module's built classes, and its
    * compiled siblings' outputs.
    *
    * @param run the suite's fork context
@@ -359,7 +359,7 @@ final class TestVerb {
    */
   private static String modulePath(SuiteRun run) {
     var entries = new ArrayList<String>();
-    entries.add(run.closure().modulePath());
+    entries.add(run.resolution().modulePath());
     entries.add(run.built().toString());
     run.siblings().forEach(sibling -> entries.add(sibling.toString()));
     return String.join(File.pathSeparator, entries);
@@ -435,7 +435,7 @@ final class TestVerb {
    * @param built the module's built production classes, a module-path entry
    * @param testClasses the suite's compiled classes, the runtime patch
    * @param argfile jig's compile-time argfile, restated by both commands
-   * @param closure the argfile's module path and root modules, restated by the fork
+   * @param resolution the argfile's module path and root modules, restated by the fork
    * @param siblings the compiled workspace siblings' output directories, module-path entries
    */
   private record SuiteRun(
@@ -443,7 +443,7 @@ final class TestVerb {
     Path built,
     Path testClasses,
     Path argfile,
-    Closure closure,
+    Resolution resolution,
     List<Path> siblings
   ) {}
 }

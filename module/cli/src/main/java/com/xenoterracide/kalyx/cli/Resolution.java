@@ -11,12 +11,14 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * The argfile's two restated values, exactly as jig wrote them.
+ * The resolve's output, read back from the argfile jig wrote: the module path and the root
+ * modules. javac consumes an argfile wholesale, so the verbs restate both values to append
+ * their own entries.
  *
- * @param modulePath the closure's module path
- * @param addModules the resolve's root modules
+ * @param modulePath the resolution's module path
+ * @param addModules the resolution's root modules
  */
-record Closure(String modulePath, String addModules) {
+record Resolution(String modulePath, String addModules) {
   private static final String MODULE_PATH_OPTION = "--module-path";
 
   private static final String ADD_MODULES_OPTION = "--add-modules";
@@ -29,10 +31,10 @@ record Closure(String modulePath, String addModules) {
    * @throws IllegalStateException when the argfile lacks an option or its value
    * @throws UncheckedIOException when the argfile cannot be read
    */
-  static Closure of(Path argfile) {
+  static Resolution of(Path argfile) {
     try {
       var lines = Files.readAllLines(argfile);
-      return new Closure(value(lines, MODULE_PATH_OPTION, argfile), value(lines, ADD_MODULES_OPTION, argfile));
+      return new Resolution(value(lines, MODULE_PATH_OPTION, argfile), value(lines, ADD_MODULES_OPTION, argfile));
     } catch (IOException e) {
       throw new UncheckedIOException("could not read the argfile " + argfile, e);
     }

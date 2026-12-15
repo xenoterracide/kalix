@@ -94,7 +94,7 @@ public final class Workspace {
    * @throws UncheckedIOException when the descriptors cannot be read or written
    */
   public List<WorkspaceModule> read(List<Path> externalJars, String context) {
-    Objects.requireNonNull(externalJars, "externalJars");
+    Objects.requireNonNull(externalJars, "bomJars");
     Objects.requireNonNull(context, "context");
     try {
       var scanned = this.findAndScan(context);

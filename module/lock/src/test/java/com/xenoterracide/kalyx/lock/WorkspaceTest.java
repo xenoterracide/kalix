@@ -134,6 +134,15 @@ class WorkspaceTest {
   }
 
   @Test
+  void readRejectsNullBomJars() {
+    var root = this.tempDir;
+
+    assertThatThrownBy(() -> new Workspace(root).read(null, "read"))
+      .isInstanceOf(NullPointerException.class)
+      .hasMessage("bomJars");
+  }
+
+  @Test
   void readFailsWhenNoDescriptorsExist() {
     assertThatThrownBy(() -> readFacts(this.tempDir, List.of()))
       .isInstanceOf(IllegalStateException.class)

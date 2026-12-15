@@ -109,8 +109,9 @@ one.
 
 Zero-trust. Before anything compiles, every pinned file in `jig`'s cache is
 re-digested against its pin; a mismatch fails the verb naming the artifact,
-and the remediation it names is `run lock`. Argfiles resolve from pins only —
-never from version selection, because nothing is left to select. Each module
+and the remediation it names is `run lock`. `Resolver` resolves only the pins
+into a `Resolution`, whose argfile carries the closure's module path and root
+modules; no version selection remains. Each module
 compiles by direct source listing into `out/<module>/classes`; production args
 never carry `--patch-module` or `--add-reads`, which are the test seam's
 tools.

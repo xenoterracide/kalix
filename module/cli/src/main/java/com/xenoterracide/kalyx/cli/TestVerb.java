@@ -4,31 +4,22 @@
 
 package com.xenoterracide.kalyx.cli;
 
-import com.xenoterracide.kalyx.lock.Javac;
 import com.xenoterracide.kalyx.lock.JigCache;
 import com.xenoterracide.kalyx.lock.JigTool;
-import com.xenoterracide.kalyx.lock.KalyxLock;
-import com.xenoterracide.kalyx.lock.ModuleFacts;
-import com.xenoterracide.kalyx.lock.Resolution;
 import com.xenoterracide.kalyx.lock.Resolver;
 import com.xenoterracide.kalyx.lock.Workspace;
 import com.xenoterracide.tools.java.util.ObjectTools;
-import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Objects;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 /**
- * The test verb's engine: it patch-compiles each workspace module's whitebox suite into the
- * built module, then forks a fresh JVM to run it — the suite's untrusted code never runs in
- * the engine's own JVM.
+ * The test verb's engine: it verifies the project's lock and runs each workspace module's
+ * whitebox suite. The suite's untrusted code never runs in the engine's own JVM.
  *
  * <p>An instance is one invocation: the inputs are immutable from construction, and every
  * failure is a {@link RuntimeException} for the one CLI boundary to report.</p>
@@ -39,21 +30,6 @@ final class TestVerb {
   static final Duration DEFAULT_FORK_TIMEOUT = Duration.ofMinutes(10);
 
   private static final String LOCK_FILE = "kalyx.lock";
-
-  private static final String JAVA_SUFFIX = ".java";
-
-  /** the module the fork opens the suite's test packages to, for JUnit's reflection. */
-  private static final String OPENS_TARGET = "org.junit.platform.commons";
-
-  private static final String JAVA_BIN = "java";
-
-  private static final String MODULE_SEPARATOR = ",";
-
-  private static final String VALUE_SEPARATOR = "=";
-
-  private static final String MODULE_PATH_OPTION = "--module-path";
-
-  private static final String ADD_MODULES_OPTION = "--add-modules";
 
   private static final Logger LOG = LogManager.getLogger();
 
@@ -105,231 +81,20 @@ final class TestVerb {
     LOG.info("testing {}", this.root);
     var lock = LockVerifier.readLock(this.root.resolve(LOCK_FILE));
     new LockVerifier(JigCache.atUserDefault()).verify(lock);
-    this.test(lock);
-  }
-
-  /**
-   * Runs every workspace module's default suite.
-   *
-   * @param lock the project's verified lock
-   * @throws IllegalStateException when the workspace declares no modules or the resolve fails
-   * @throws UncheckedIOException when the workspace cannot be walked
-   */
-  private void test(KalyxLock lock) {
+    var workspace = new Workspace(this.root);
     try (var resolution = new Resolver(this.jig).resolve(lock.artifacts())) {
-      var workspace = new Workspace(this.root);
       var dirs = workspace.scanDirs("test");
       for (var dir : dirs) {
-        this.runSuite(workspace, lock, resolution, dir, workspace.compiledSiblings(dirs, dir));
+        Suite.defaultFor(dir, workspace.builtFacts(dir), lock).run(
+          workspace,
+          dir,
+          resolution,
+          workspace.compiledSiblings(dirs, dir),
+          this.forkTimeout
+        );
       }
     } catch (IOException e) {
       throw new UncheckedIOException("could not test the workspace of " + this.root, e);
     }
   }
-
-  /**
-   * Runs one module's default suite: re-read the built descriptor, patch-compile the suite into
-   * the module, fork the tool module against the patched module.
-   *
-   * @param workspace the project's workspace
-   * @param lock the project's verified lock
-   * @param resolution the lock's resolved closure, empty when the lock pins no artifacts
-   * @param dir the module's source directory name under {@code src}
-   * @param siblings the module's compiled workspace siblings' output directories
-   * @throws IOException when the suite's sources cannot be walked
-   * @throws IllegalStateException when the module was never built, pins no framework, or its
-   *         directory is not named after the module
-   */
-  private void runSuite(
-    Workspace workspace,
-    KalyxLock lock,
-    Resolution resolution,
-    String dir,
-    List<Path> siblings
-  ) throws IOException {
-    var facts = workspace.builtFacts(dir);
-    requireModuleNameMatchesDirectory(facts, dir);
-    var suite = Suite.defaultFor(facts, lock);
-    var patchSet = this.root.resolve(suite.patchSet());
-    var sources = testSources(patchSet);
-    if (sources.isEmpty()) {
-      // the module's suite is empty: nothing to patch, compile, or fork
-      return;
-    }
-    if (resolution.isEmpty()) {
-      throw new IllegalStateException("the lock pins no artifacts: no test framework for " + dir + "'s suite");
-    }
-    var built = workspace.classesDir(dir);
-    var testClasses = workspace.testClassesDir(dir);
-    var run = new SuiteRun(facts.module(), built, testClasses, resolution, siblings);
-    LOG.info("testing the suite of {}", facts.module());
-    patchCompile(run, patchSet, sources, suite);
-    fork(run, sources, suite, patchSet, this.forkTimeout);
-  }
-
-  private static void requireModuleNameMatchesDirectory(ModuleFacts facts, String dir) {
-    if (!facts.module().equals(dir)) {
-      throw new IllegalStateException(
-        "src/" +
-          dir +
-          " declares module " +
-          facts.module() +
-          ": its suite lives at src/<module>/test/java, so the directory must be named after the module"
-      );
-    }
-  }
-
-  /**
-   * Lists a suite's test sources, sorted.
-   *
-   * @param patchSet the suite's test source root
-   * @return the {@code .java} files under the patch set, empty when it does not exist
-   * @throws IOException when the patch set cannot be walked
-   */
-  private static List<Path> testSources(Path patchSet) throws IOException {
-    if (!Files.isDirectory(patchSet)) {
-      return List.of();
-    }
-    try (var files = Files.walk(patchSet)) {
-      return files
-        .filter(Files::isRegularFile)
-        .filter(file -> file.toString().endsWith(JAVA_SUFFIX))
-        .sorted()
-        .toList();
-    }
-  }
-
-  /**
-   * Patch-compiles a suite into its module, in-process: the module is observable through its
-   * built classes on the module path alongside its compiled siblings' outputs, the test sources
-   * are listed as inputs, and the suite's reads widen what javac lets the patched sources see.
-   *
-   * @param run the suite's fork context
-   * @param patchSet the suite's test source root
-   * @param sources the suite's test sources
-   * @param suite the suite being compiled
-   * @throws IllegalStateException when the compile exits nonzero, with javac's output
-   */
-  private static void patchCompile(SuiteRun run, Path patchSet, List<Path> sources, Suite suite) {
-    var args = new ArrayList<String>();
-    args.addAll(run.resolution().externalArgs());
-    args.add(MODULE_PATH_OPTION);
-    args.add(modulePath(run));
-    args.add("--patch-module");
-    args.add(run.module() + VALUE_SEPARATOR + patchSet);
-    if (!suite.reads().isEmpty()) {
-      // an empty reads list would emit a malformed --add-reads flag: javac rejects it
-      args.add("--add-reads");
-      args.add(run.module() + VALUE_SEPARATOR + String.join(MODULE_SEPARATOR, suite.reads()));
-    }
-    args.add("-d");
-    args.add(run.testClasses().toString());
-    sources.forEach(source -> args.add(source.toString()));
-    Javac.locate().run(args, "suite compile");
-  }
-
-  /**
-   * Forks {@code java} to run the suite: the tool module's launcher executes the patched module
-   * with its compiled siblings observable on the module path, and a nonzero exit — a failed or
-   * aborted suite — fails the verb carrying the fork's output.
-   *
-   * @param run the suite's fork context
-   * @param sources the suite's test sources
-   * @param suite the suite being run
-   * @param patchSet the suite's test source root
-   * @param forkTimeout the bound on the suite fork's lifetime
-   * @throws IllegalStateException when the fork exits nonzero, with the launcher's output
-   * @throws UncheckedIOException when the JVM cannot be forked or its output cannot be read
-   */
-  private static void fork(SuiteRun run, List<Path> sources, Suite suite, Path patchSet, Duration forkTimeout) {
-    var args = new ArrayList<String>();
-    args.addAll(run.resolution().externalArgs());
-    args.add(MODULE_PATH_OPTION);
-    args.add(modulePath(run));
-    args.add(ADD_MODULES_OPTION);
-    args.add(run.resolution().joinedAddModules(run.module()));
-    args.add("--patch-module");
-    args.add(run.module() + VALUE_SEPARATOR + run.testClasses());
-    if (!suite.reads().isEmpty()) {
-      // an empty reads list would emit a malformed --add-reads flag: the launcher rejects it
-      args.add("--add-reads");
-      args.add(run.module() + VALUE_SEPARATOR + String.join(MODULE_SEPARATOR, suite.reads()));
-    }
-    testPackages(sources, patchSet).forEach(pkg -> {
-      args.add("--add-opens");
-      args.add(run.module() + "/" + pkg + VALUE_SEPARATOR + OPENS_TARGET);
-    });
-    args.add("-m");
-    args.add(suite.toolModule());
-    args.add("execute");
-    args.add("--select-module");
-    args.add(run.module());
-    runJava(args, run.module(), forkTimeout);
-  }
-
-  /**
-   * The suite's full module path: the resolution's jars, the module's built classes, and its
-   * compiled siblings' outputs.
-   *
-   * @param run the suite's fork context
-   * @return the module path the patch compile and the fork share
-   */
-  private static String modulePath(SuiteRun run) {
-    var extra = new ArrayList<Path>();
-    extra.add(run.built());
-    extra.addAll(run.siblings());
-    return run.resolution().joinedModulePath(extra);
-  }
-
-  /**
-   * The suite's test packages, the set the fork must open to JUnit's reflection.
-   *
-   * @param sources the suite's test sources
-   * @param patchSet the suite's test source root
-   * @return the distinct packages holding the sources, default-package sources excepted
-   */
-  private static List<String> testPackages(List<Path> sources, Path patchSet) {
-    var packages = new ArrayList<String>();
-    for (var source : sources) {
-      var parent = patchSet.relativize(source).getParent();
-      if (parent != null) {
-        packages.add(parent.toString().replace(File.separatorChar, '.'));
-      }
-    }
-    return packages.stream().distinct().toList();
-  }
-
-  /**
-   * Forks the JVM binary through the bounded fork: the isolation contract — concurrent drain,
-   * timed wait, kill on timeout — is {@link Fork}'s.
-   *
-   * @param args the launcher arguments after the binary
-   * @param module the suite's module, naming the fork in every error
-   * @param timeout the bound on the fork's lifetime
-   * @throws IllegalStateException when the fork exits nonzero, with its output, or does not
-   *         exit within the timeout, naming the suite and the timeout
-   * @throws UncheckedIOException when the JVM cannot be forked or its output cannot be read
-   */
-  private static void runJava(List<String> args, String module, Duration timeout) {
-    var command = new ArrayList<String>(args.size() + 1);
-    command.add(javaBinary().toString());
-    command.addAll(args);
-    new Fork(command, module, timeout).run();
-  }
-
-  private static Path javaBinary() {
-    var home = ObjectTools.illegalStateNull(System.getProperty("java.home"), "no java.home property");
-    return Path.of(home).resolve("bin").resolve(JAVA_BIN);
-  }
-
-  /**
-   * One suite's fork context: the identities and paths the patch compile and the run share.
-   *
-   * @param module the module's JPMS name, the fork's flag identity
-   * @param built the module's built production classes, a module-path entry
-   * @param testClasses the suite's compiled classes, the runtime patch
-   * @param resolution the argfile's module path and root modules, restated by the fork
-   * @param siblings the compiled workspace siblings' output directories, module-path entries
-   */
-  private record SuiteRun(String module, Path built, Path testClasses, Resolution resolution, List<Path> siblings) {}
 }

@@ -7,18 +7,18 @@ package com.xenoterracide.kalyx.lock;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.xenoterracide.kalyx.lock.DescriptorTools.WorkspaceDescriptor;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Comparator;
 import java.util.List;
 import java.util.spi.ToolProvider;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-class DescriptorToolsTest {
+class WorkspaceTest {
 
   @TempDir
   private Path tempDir;
@@ -27,7 +27,7 @@ class DescriptorToolsTest {
   void readReturnsFactsExcludingJavaBase() throws Exception {
     var root = this.writeModule("com.example.app", "java.logging");
 
-    var facts = DescriptorTools.read(root, List.of());
+    var facts = readFacts(root, List.of());
 
     assertThat(facts)
       .singleElement()
@@ -41,7 +41,7 @@ class DescriptorToolsTest {
   void readExtractsRequiresOfModulesMissingFromTheBomJars() throws Exception {
     var root = this.writeModule("com.example.app", "some.unresolved.module", "another.missing.one");
 
-    var facts = DescriptorTools.read(root, List.of());
+    var facts = readFacts(root, List.of());
 
     assertThat(facts)
       .singleElement()
@@ -55,7 +55,7 @@ class DescriptorToolsTest {
     var dep = this.compileFakeBomDep("fake.bom.dep");
     var root = this.writeModule("com.example.app", "fake.bom.dep");
 
-    var facts = DescriptorTools.read(root, List.of(dep));
+    var facts = readFacts(root, List.of(dep));
 
     assertThat(facts)
       .singleElement()
@@ -70,7 +70,7 @@ class DescriptorToolsTest {
     writeModuleTo(root, "com.example.app", "java.logging");
     writeModuleTo(root, "com.example.util", "com.example.app");
 
-    var facts = DescriptorTools.read(root, List.of());
+    var facts = readFacts(root, List.of());
 
     assertThat(facts).extracting(ModuleFacts::module).containsExactly("com.example.app", "com.example.util");
     assertThat(facts)
@@ -85,9 +85,9 @@ class DescriptorToolsTest {
     writeModuleTo(root, "com.example.app", "java.logging");
     writeModuleTo(root, "com.example.util", "com.example.app");
 
-    var descriptors = DescriptorTools.readWorkspace(root, List.of());
+    var descriptors = new Workspace(root).read(List.of(), "read");
 
-    assertThat(descriptors).extracting(WorkspaceDescriptor::dir).containsExactly("com.example.app", "com.example.util");
+    assertThat(descriptors).extracting(WorkspaceModule::dir).containsExactly("com.example.app", "com.example.util");
     assertThat(descriptors)
       .filteredOn(descriptor -> descriptor.dir().equals("com.example.util"))
       .singleElement()
@@ -108,9 +108,9 @@ class DescriptorToolsTest {
       "module com.example.util {\n  requires com.example.app;\n}\n"
     );
 
-    var descriptors = DescriptorTools.readWorkspace(root, List.of());
+    var descriptors = new Workspace(root).read(List.of(), "read");
 
-    assertThat(descriptors).extracting(WorkspaceDescriptor::dir).containsExactly("com.example.app", "renamed");
+    assertThat(descriptors).extracting(WorkspaceModule::dir).containsExactly("com.example.app", "renamed");
     assertThat(descriptors)
       .filteredOn(descriptor -> descriptor.dir().equals("renamed"))
       .singleElement()
@@ -128,14 +128,14 @@ class DescriptorToolsTest {
     Files.createDirectories(twin);
     Files.writeString(twin.resolve("module-info.java"), "module com.example.app {\n}\n");
 
-    assertThatThrownBy(() -> DescriptorTools.readWorkspace(root, List.of()))
+    assertThatThrownBy(() -> new Workspace(root).read(List.of(), "read"))
       .isInstanceOf(IllegalStateException.class)
       .hasMessageContaining("two source directories declare module com.example.app");
   }
 
   @Test
   void readFailsWhenNoDescriptorsExist() {
-    assertThatThrownBy(() -> DescriptorTools.read(this.tempDir, List.of()))
+    assertThatThrownBy(() -> readFacts(this.tempDir, List.of()))
       .isInstanceOf(IllegalStateException.class)
       .hasMessageContaining(this.tempDir.resolve("src").toString());
   }
@@ -144,7 +144,7 @@ class DescriptorToolsTest {
   void readFailsWithDiagnosticsOnABrokenDescriptor() throws Exception {
     var root = this.writeModule("com.example.app", ";; broken");
 
-    assertThatThrownBy(() -> DescriptorTools.read(root, List.of()))
+    assertThatThrownBy(() -> readFacts(root, List.of()))
       .isInstanceOf(IllegalStateException.class)
       .hasMessageContaining("error");
   }
@@ -154,7 +154,7 @@ class DescriptorToolsTest {
     var root = this.tempDir.resolve("no-modules");
     Files.createDirectories(root.resolve("src/com.example.app/main/java"));
 
-    assertThatThrownBy(() -> DescriptorTools.read(root, List.of()))
+    assertThatThrownBy(() -> readFacts(root, List.of()))
       .isInstanceOf(IllegalStateException.class)
       .hasMessageContaining("module-info.java");
   }
@@ -165,9 +165,140 @@ class DescriptorToolsTest {
     Files.createDirectories(source);
     Files.writeString(source.resolve("module-info.java"), "// no declaration\n");
 
-    assertThatThrownBy(() -> DescriptorTools.read(this.tempDir, List.of()))
+    assertThatThrownBy(() -> readFacts(this.tempDir, List.of()))
       .isInstanceOf(IllegalStateException.class)
       .hasMessageContaining("no module declaration");
+  }
+
+  @Test
+  void compileAllCompilesSourcesInDependencyOrder() throws Exception {
+    var root = this.tempDir;
+    writeModuleTo(root, "com.example.dep", "com.example.provider");
+    writeModuleTo(root, "com.example.provider");
+    Files.writeString(
+      root.resolve("src/com.example.provider/main/java/module-info.java"),
+      "module com.example.provider {\n  exports com.example.provider;\n}\n"
+    );
+    var provider = root.resolve("src/com.example.provider/main/java/com/example/provider");
+    Files.createDirectories(provider);
+    Files.writeString(
+      provider.resolve("Text.java"),
+      """
+      package com.example.provider;
+
+      public final class Text {
+        private Text() {}
+
+        public static String get() {
+          return "ok";
+        }
+      }
+      """
+    );
+    var dependent = root.resolve("src/com.example.dep/main/java/com/example/dep");
+    Files.createDirectories(dependent);
+    Files.writeString(
+      dependent.resolve("Greeter.java"),
+      """
+      package com.example.dep;
+
+      import com.example.provider.Text;
+
+      public final class Greeter {
+        private Greeter() {}
+
+        public static String greet() {
+          return Text.get();
+        }
+      }
+      """
+    );
+    var workspace = new Workspace(root);
+
+    workspace.compileAll(Resolution.empty());
+
+    assertThat(root.resolve("out/com.example.provider/classes/com/example/provider/Text.class")).isRegularFile();
+    assertThat(root.resolve("out/com.example.dep/classes/com/example/dep/Greeter.class")).isRegularFile();
+    assertThat(workspace.builtFacts("com.example.dep").requires()).containsExactly("com.example.provider");
+  }
+
+  @Test
+  void scanDirsSortsModulesAndFiltersOtherEntries() throws Exception {
+    var root = this.tempDir;
+    writeModuleTo(root, "z");
+    writeModuleTo(root, "a");
+    Files.createDirectories(root.resolve("src/empty"));
+    Files.writeString(root.resolve("src/plain"), "not a module\n");
+
+    assertThat(new Workspace(root).scanDirs("test")).containsExactly("a", "z");
+  }
+
+  @Test
+  void scanDirsFailsNamingTestWhenSrcIsMissing() {
+    var src = this.tempDir.resolve("src");
+
+    assertThatThrownBy(() -> new Workspace(this.tempDir).scanDirs("test"))
+      .isInstanceOf(IllegalStateException.class)
+      .hasMessage("no src directory at " + src + ": no workspace modules to test");
+  }
+
+  @Test
+  void scanDirsFailsWhenSrcHoldsNoDescriptors() throws Exception {
+    Files.createDirectories(this.tempDir.resolve("src/empty"));
+
+    assertThatThrownBy(() -> new Workspace(this.tempDir).scanDirs("test"))
+      .isInstanceOf(IllegalStateException.class)
+      .hasMessage("no module-info.java under " + this.tempDir.resolve("src/*/main/java"));
+  }
+
+  @Test
+  void compileAllFailsNamingBuildWhenSrcIsMissing() {
+    var src = this.tempDir.resolve("src");
+
+    assertThatThrownBy(() -> new Workspace(this.tempDir).compileAll(Resolution.empty()))
+      .isInstanceOf(IllegalStateException.class)
+      .hasMessage("no src directory at " + src + ": no workspace modules to build");
+  }
+
+  @Test
+  void pathsUseTheNormalizedProjectRoot() {
+    var root = this.tempDir.resolve("project");
+    var workspace = new Workspace(this.tempDir.resolve("project/../project"));
+    var sourceRoot = Path.of("src/m/main/java");
+    var module = new WorkspaceModule("m", sourceRoot, new ModuleFacts("m", List.of()));
+
+    assertThat(workspace.root()).isEqualTo(root);
+    assertThat(workspace.classesDir("m")).isEqualTo(root.resolve("out/m/classes"));
+    assertThat(workspace.testClassesDir("m")).isEqualTo(root.resolve("out/m/test-classes"));
+    assertThat(module.descriptor()).isEqualTo(sourceRoot.resolve("module-info.java"));
+  }
+
+  @Test
+  void compiledSiblingsReturnsOnlyOtherExistingClassDirs() throws Exception {
+    var workspace = new Workspace(this.tempDir);
+    Files.createDirectories(workspace.classesDir("a"));
+    Files.createDirectories(workspace.classesDir("b"));
+
+    assertThat(workspace.compiledSiblings(List.of("a", "b", "c"), "b")).containsExactly(workspace.classesDir("a"));
+  }
+
+  @Test
+  void builtFactsFailsWhenClassesAreMissing() {
+    var workspace = new Workspace(this.tempDir);
+    var moduleInfo = this.tempDir.resolve("out/com.example.app/classes/module-info.class");
+
+    assertThatThrownBy(() -> workspace.builtFacts("com.example.app"))
+      .isInstanceOf(IllegalStateException.class)
+      .hasMessage("no built classes at " + moduleInfo + ": run build before test");
+  }
+
+  private static List<ModuleFacts> readFacts(Path root, List<Path> jars) {
+    return new Workspace(root)
+      .read(jars, "read")
+      .stream()
+      .map(WorkspaceModule::facts)
+      .sorted(Comparator.comparing(ModuleFacts::module))
+      .toList();
   }
 
   private Path writeModule(String module, String... requires) throws IOException {

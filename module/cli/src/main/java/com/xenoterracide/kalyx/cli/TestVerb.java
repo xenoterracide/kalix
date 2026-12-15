@@ -11,11 +11,11 @@ import com.xenoterracide.kalyx.lock.KalyxLock;
 import com.xenoterracide.kalyx.lock.ModuleFacts;
 import com.xenoterracide.kalyx.lock.Resolution;
 import com.xenoterracide.kalyx.lock.Resolver;
+import com.xenoterracide.kalyx.lock.Workspace;
 import com.xenoterracide.tools.java.util.ObjectTools;
 import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.lang.module.ModuleDescriptor;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -40,21 +40,7 @@ final class TestVerb {
 
   private static final String LOCK_FILE = "kalyx.lock";
 
-  private static final String SRC_DIR = "src";
-
-  private static final String MAIN_SOURCES = "main/java";
-
-  private static final String MODULE_INFO = "module-info.java";
-
-  private static final String MODULE_INFO_CLASS = "module-info.class";
-
   private static final String JAVA_SUFFIX = ".java";
-
-  private static final String OUT_DIR = "out";
-
-  private static final String CLASSES_DIR = "classes";
-
-  private static final String TEST_CLASSES_DIR = "test-classes";
 
   /** the module the fork opens the suite's test packages to, for JUnit's reflection. */
   private static final String OPENS_TARGET = "org.junit.platform.commons";
@@ -131,9 +117,10 @@ final class TestVerb {
    */
   private void test(KalyxLock lock) {
     try (var resolution = new Resolver(this.jig).resolve(lock.artifacts())) {
-      var dirs = workspaceModules(this.root);
+      var workspace = new Workspace(this.root);
+      var dirs = workspace.scanDirs("test");
       for (var dir : dirs) {
-        this.runSuite(lock, resolution, dir, siblingClasses(this.root, dirs, dir));
+        this.runSuite(workspace, lock, resolution, dir, workspace.compiledSiblings(dirs, dir));
       }
     } catch (IOException e) {
       throw new UncheckedIOException("could not test the workspace of " + this.root, e);
@@ -141,28 +128,10 @@ final class TestVerb {
   }
 
   /**
-   * The module's compiled workspace siblings' output directories: the existing
-   * {@code out/<dir>/classes} entries only, so a sibling the build never produced surfaces as
-   * the launcher's own module-not-found.
-   *
-   * @param root the project root
-   * @param dirs the workspace's module directory names
-   * @param dir the suite's own module directory, excluded
-   * @return the sibling output directories that exist
-   */
-  private static List<Path> siblingClasses(Path root, List<String> dirs, String dir) {
-    return dirs
-      .stream()
-      .filter(other -> !other.equals(dir))
-      .map(other -> root.resolve(OUT_DIR).resolve(other).resolve(CLASSES_DIR))
-      .filter(Files::isDirectory)
-      .toList();
-  }
-
-  /**
    * Runs one module's default suite: re-read the built descriptor, patch-compile the suite into
    * the module, fork the tool module against the patched module.
    *
+   * @param workspace the project's workspace
    * @param lock the project's verified lock
    * @param resolution the lock's resolved closure, empty when the lock pins no artifacts
    * @param dir the module's source directory name under {@code src}
@@ -171,8 +140,14 @@ final class TestVerb {
    * @throws IllegalStateException when the module was never built, pins no framework, or its
    *         directory is not named after the module
    */
-  private void runSuite(KalyxLock lock, Resolution resolution, String dir, List<Path> siblings) throws IOException {
-    var facts = facts(this.root, dir);
+  private void runSuite(
+    Workspace workspace,
+    KalyxLock lock,
+    Resolution resolution,
+    String dir,
+    List<Path> siblings
+  ) throws IOException {
+    var facts = workspace.builtFacts(dir);
     requireModuleNameMatchesDirectory(facts, dir);
     var suite = Suite.defaultFor(facts, lock);
     var patchSet = this.root.resolve(suite.patchSet());
@@ -184,8 +159,8 @@ final class TestVerb {
     if (resolution.isEmpty()) {
       throw new IllegalStateException("the lock pins no artifacts: no test framework for " + dir + "'s suite");
     }
-    var built = this.root.resolve(OUT_DIR).resolve(dir).resolve(CLASSES_DIR);
-    var testClasses = this.root.resolve(OUT_DIR).resolve(dir).resolve(TEST_CLASSES_DIR);
+    var built = workspace.classesDir(dir);
+    var testClasses = workspace.testClassesDir(dir);
     var run = new SuiteRun(facts.module(), built, testClasses, resolution, siblings);
     LOG.info("testing the suite of {}", facts.module());
     patchCompile(run, patchSet, sources, suite);
@@ -202,65 +177,6 @@ final class TestVerb {
           ": its suite lives at src/<module>/test/java, so the directory must be named after the module"
       );
     }
-  }
-
-  /**
-   * Reads the module's descriptor facts from its built {@code module-info.class} — the built
-   * artifact is the ground truth at test time.
-   *
-   * @param root the project root
-   * @param dir the module's source directory name
-   * @return the built module's name and requires
-   * @throws IllegalStateException when the module has no built classes: the fix is to run
-   *         {@code build}
-   * @throws UncheckedIOException when the descriptor cannot be read
-   */
-  private static ModuleFacts facts(Path root, String dir) {
-    var moduleInfo = root.resolve(OUT_DIR).resolve(dir).resolve(CLASSES_DIR).resolve(MODULE_INFO_CLASS);
-    if (!Files.isRegularFile(moduleInfo)) {
-      throw new IllegalStateException("no built classes at " + moduleInfo + ": run build before test");
-    }
-    try (var input = Files.newInputStream(moduleInfo)) {
-      var descriptor = ModuleDescriptor.read(input);
-      return new ModuleFacts(
-        descriptor.name(),
-        descriptor.requires().stream().map(ModuleDescriptor.Requires::name).sorted().toList()
-      );
-    } catch (IOException e) {
-      throw new UncheckedIOException("could not read " + moduleInfo, e);
-    }
-  }
-
-  /**
-   * Lists the workspace's module directory names, the same set the build verb compiles.
-   *
-   * @param root the project root
-   * @return the sorted module directory names under {@code src}
-   * @throws IOException when {@code src} cannot be walked
-   * @throws IllegalStateException when the workspace declares no modules
-   */
-  private static List<String> workspaceModules(Path root) throws IOException {
-    var src = root.resolve(SRC_DIR);
-    if (!Files.isDirectory(src)) {
-      throw new IllegalStateException("no src directory at " + src + ": no workspace modules to test");
-    }
-    List<Path> moduleDirs;
-    try (var dirs = Files.list(src)) {
-      moduleDirs = dirs
-        .filter(Files::isDirectory)
-        .filter(dir -> Files.isRegularFile(dir.resolve(MAIN_SOURCES).resolve(MODULE_INFO)))
-        .sorted()
-        .toList();
-    }
-    if (moduleDirs.isEmpty()) {
-      throw new IllegalStateException("no module-info.java under " + src.resolve("*/main/java"));
-    }
-    return moduleDirs.stream().map(TestVerb::nameOf).toList();
-  }
-
-  private static String nameOf(Path dir) {
-    var name = ObjectTools.illegalStateNull(dir.getFileName(), "no name on " + dir + ": not a workspace module");
-    return name.toString();
   }
 
   /**

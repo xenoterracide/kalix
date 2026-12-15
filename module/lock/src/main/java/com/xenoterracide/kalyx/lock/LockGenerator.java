@@ -6,6 +6,7 @@ package com.xenoterracide.kalyx.lock;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -60,8 +61,13 @@ public final class LockGenerator {
     var pins = bom.pins(this.jig);
     try (var resolution = new Resolver(this.jig).resolve(pins)) {
       var modules = bomModules(this.jig, pins, resolution);
-      var descriptors = DescriptorTools.read(projectRoot, modules.jars());
-      Bom.requireCoverage(descriptors, modules.gavs());
+      var facts = new Workspace(projectRoot)
+        .read(modules.jars(), "read")
+        .stream()
+        .map(WorkspaceModule::facts)
+        .sorted(Comparator.comparing(ModuleFacts::module))
+        .toList();
+      Bom.requireCoverage(facts, modules.gavs());
       return new KalyxLock(closure(this.jig, resolution.modulePath()));
     }
   }

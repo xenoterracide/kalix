@@ -15,11 +15,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
+import org.apache.maven.model.Dependency;
 import org.apache.maven.model.io.xpp3.MavenXpp3Reader;
 import org.codehaus.plexus.util.xml.pull.XmlPullParserException;
 
 /** A pom.xml's {@code dependencyManagement} constraints. */
 public final class Bom {
+
+  private static final String GAV_SEPARATOR = ":";
 
   private final List<BomConstraint> constraints;
 
@@ -38,8 +41,7 @@ public final class Bom {
   public static Bom read(Path pomXml) {
     Objects.requireNonNull(pomXml, "pomXml");
     try (Reader reader = Files.newBufferedReader(pomXml, StandardCharsets.UTF_8)) {
-      var model = new MavenXpp3Reader().read(reader);
-      var management = model.getDependencyManagement();
+      var management = new MavenXpp3Reader().read(reader).getDependencyManagement();
       if (management == null) {
         return new Bom(List.of());
       }
@@ -47,19 +49,27 @@ public final class Bom {
         management
           .getDependencies()
           .stream()
-          .map(dep -> {
-            if (dep.getVersion() == null) {
-              throw new IllegalArgumentException(
-                "managed entry " + dep.getGroupId() + ":" + dep.getArtifactId() + " in " + pomXml + " has no <version>"
-              );
-            }
-            return new BomConstraint(dep.getGroupId(), dep.getArtifactId(), dep.getVersion());
-          })
+          .map(dep -> constraint(dep, pomXml))
           .toList()
       );
     } catch (IOException | XmlPullParserException e) {
       throw new IllegalArgumentException("could not read BOM: " + pomXml, e);
     }
+  }
+
+  private static BomConstraint constraint(Dependency dep, Path pomXml) {
+    if (dep.getVersion() == null) {
+      throw new IllegalArgumentException(
+        "managed entry " +
+          dep.getGroupId() +
+          GAV_SEPARATOR +
+          dep.getArtifactId() +
+          " in " +
+          pomXml +
+          " has no <version>"
+      );
+    }
+    return new BomConstraint(dep.getGroupId(), dep.getArtifactId(), dep.getVersion());
   }
 
   /**
@@ -122,6 +132,6 @@ public final class Bom {
   }
 
   private static String gav(BomConstraint constraint) {
-    return constraint.group() + ":" + constraint.artifact() + ":" + constraint.version();
+    return constraint.group() + GAV_SEPARATOR + constraint.artifact() + GAV_SEPARATOR + constraint.version();
   }
 }

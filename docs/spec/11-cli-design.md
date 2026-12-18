@@ -7,6 +7,56 @@ SPDX-License-Identifier: CC-BY-NC-SA-4.0
 -->
 
 > **Status:** 🚧 Draft
+>
+> **Implementation status:** Only “Current: `run build`” describes shipped
+> behavior. Every later section is Future design.
+
+## Current: `run build`
+
+The command-line tool is `run`. The `engine` module owns BOM resolution and
+workspace compilation. The `cli` module owns `Main`, picocli adapters, and the
+build verb. Dependencies remain `cli -> engine`. The existing `config` module
+stays independent. No lock module exists in PR1.
+
+### The parser is picocli
+
+The shipped grammar is `run build <project-root>`. Only `build` is registered.
+It has no options, `--help`, or `--version`. Unknown verbs, including `lock` and
+`test`, produce usage exit 2.
+
+A verb failure prints a diagnostic starting with `kalyx: ` and exits 1.
+Compiler output may follow that line. A grammar violation prints picocli usage
+and exits 2. Exit codes are 0 for success, 1 for failure, and 2 for usage. Code
+3 remains reserved.
+
+### One verb per invocation
+
+Every invocation runs one verb with one project root. There is no task chaining
+or per-module selection. Everything build prints goes to standard error.
+Success is silent.
+
+### `run build`
+
+`ResolutionPlan` reads `<project-root>/.config/klx/pom.xml`, maps
+`Bom.pins(jig)`, and passes the result to `Resolver.resolve`. One
+try-with-resources in `BuildVerb` owns and closes the returned `Resolution`.
+Build resolves the BOM once per invocation.
+
+A cold cache may download artifacts. Build never creates
+`.var/lib/klx/kalyx.lock` and ignores a legacy project-root `kalyx.lock`.
+Unlocked resolution is not reproducible and is not verified against committed
+SHA-256 hashes. Strict lock verification and `run test` remain Future.
+
+`JigTool` preloads the dump-identified resolver classes before invoking jig.
+This avoids the observed cold parallel-resolution deadlock. It is not a
+production lifecycle bound. The bounded resolver worker remains Future.
+
+Each module compiles by direct source listing into `out/<module>/classes`.
+Compilation writes to a sibling staging directory. Failure removes staging and
+preserves the last-good destination. Success replaces the whole destination,
+so classes from deleted sources do not survive. Replacement is the commit
+point. Later backup cleanup is best-effort: failure keeps new output and any
+remaining old backup bytes. A retained or partial backup is never restored.
 
 ## No Task Chaining
 

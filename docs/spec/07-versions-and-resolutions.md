@@ -1,5 +1,13 @@
 # Versions and Resolution Strategies
 
+> Superseded in part by
+> `docs/superpowers/specs/2026-12-02-kalyx-layer-on-jig-design.md`.
+> **Implementation status:** Future design except exact-only BOM resolution.
+> The current `.config/klx/pom.xml` BOM accepts exact versions only. Wildcards,
+> ranges, version strategies, YAML declarations, toolchains, publishing, and
+> `klx` commands below are unimplemented goals. Exact-only POM input is a
+> temporary Renovate-era limitation.
+
 <!--
 SPDX-FileCopyrightText: Copyright © 2026 Caleb Cushing
 
@@ -30,7 +38,7 @@ module com.example.app {
 }
 ```
 
-Kalyx maps module names to Maven coordinates, resolving versions via lock file.
+Kalyx maps each BOM coordinate to its module name and resolves the BOM closure through `jig`.
 
 ### The Reality
 

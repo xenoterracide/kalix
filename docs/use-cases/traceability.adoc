@@ -40,7 +40,7 @@ tests live under `src/testIntegration`.
 | Current
 
 | xref:uc-001-developer-build-workflow.adoc#step-current-compile[UC-001: compile failure]
-| Failed production compilation removes staging and preserves byte-identical last-good classes. Commit failures restore the prior destination. CLI failure returns exit 1 with compiler diagnostics.
+| Failed production compilation removes staging and preserves byte-identical last-good classes. Failed replacement after a completed backup restores the prior destination. CLI failure returns exit 1 with compiler diagnostics.
 | link:../spec/01-vision.md#current-unlocked-build[01: Current unlocked build]; link:../spec/11-cli-design.md#run-build[11: `run build`]
 | `WorkspaceTest#compileAllKeepsLastGoodClassesWhenCompilationFails`; `StagedCompileOutputTest#commitRestoresDestinationWhenReplacementFails`; `MainTest#runReturnsErrorWhenTheWorkspaceCompileFails`
 | Current

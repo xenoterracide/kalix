@@ -14,15 +14,6 @@
 | Trigger | Developer needs to compile, test, or run application
 |===
 
-== Implementation Status
-
-Only sections prefixed Current describe shipped behavior. Every other scenario
-and requirement below is Future design.
-
-The current slice compiles production sources with `run build .`. It resolves
-the BOM without requiring or writing a dependency lock. Suites, strict lock
-verification, packaging, incremental caches, and rich summaries are Future.
-
 == Stakeholders and Interests
 
 *<<Developer>>*::
@@ -38,93 +29,6 @@ verification, packaging, incremental caches, and rich summaries are Future.
 *<<CI System>>*::
   Requires builds that work identically to local development.
   Needs reproducible outputs for deployment.
-
-== Current Preconditions
-
-* The project declares modules in `src/<module>/main/java/module-info.java`.
-* The project maintains exact constraints in `.config/klx/pom.xml`.
-* The `run` binary is available.
-* No dependency lock is required.
-
-== Current Postconditions
-
-=== Success Guarantee
-
-* Production sources compile into `out/<module>/classes`.
-* The BOM resolves once for the invocation.
-* Successful commands produce no ordinary report.
-* No dependency lock is created or updated.
-
-=== Minimal Guarantee
-
-* Failed compilation preserves last-good production classes.
-* Successful compilation removes classes whose sources were deleted.
-* Failures return a diagnostic and a nonzero exit.
-* Old backup bytes never replace new output after replacement succeeds.
-
-== Current Main Success Scenario
-
-. [[step-current-initiate,Developer initiates an unlocked build]] *Developer initiates an unlocked build* +
-  _Developer runs `run build .` at the project root._
-
-. [[step-current-resolve,System resolves the unlocked BOM closure]] *System resolves the unlocked BOM closure* +
-  _System reads `.config/klx/pom.xml` and resolves its constraints once.
-  A cold cache may download artifacts.
-  No dependency lock is read or written._
-
-. [[step-current-compile,System compiles production source code]] *System compiles production source code* +
-  _System compiles each workspace module into `out/<module>/classes`.
-  Successful replacement removes stale classes._
-
-. [[step-current-complete,Developer receives the build result]] *Developer receives the build result* +
-  _A successful build stays silent and returns exit 0._
-
-== Current Extensions
-
-=== During <<step-current-resolve>>: Legacy Root Lock Exists
-
-*Condition:* A legacy project-root `kalyx.lock` exists.
-
-*Steps:*
-. System ignores the legacy file, even when its syntax is invalid.
-. System resolves the BOM and creates no canonical lock.
-. *Resume at* <<step-current-compile>>
-
-=== During <<step-current-compile>>: Compilation Error
-
-*Condition:* A Java source contains a syntax or type error.
-
-*Steps:*
-. System reports the compiler diagnostic.
-. System removes only staging output.
-. Last-good production classes remain unchanged.
-. *ENDS* (failed)
-
-=== After <<step-current-compile>>: Source Deleted
-
-*Condition:* A later successful compilation no longer finds a previous source.
-
-*Steps:*
-. System replaces the whole output directory.
-. The deleted source's old class is absent.
-. *ENDS* (success)
-
-=== After <<step-current-compile>>: Backup Cleanup Fails
-
-*Condition:* Replacement succeeded, but old-output cleanup fails.
-
-*Steps:*
-. System keeps the new output.
-. System retains any remaining old backup bytes.
-. System never restores the retained or partial backup.
-. *ENDS* (success)
-
-== Future: Strict Lock Verification
-
-. [[step-future-verify,System verifies every locked artifact]] *System verifies every locked artifact* +
-  _A later phase reads a present canonical lock, rejects missing or extra
-  resolved artifacts, and checks every SHA-256 before compilation.
-  Malformed existing locks fail without unlocked fallback._
 
 == Preconditions
 
@@ -279,4 +183,3 @@ Estimated: 50-200 builds per developer per day.
 * xref:uc-002.adoc[UC-002: Add Dependency]
 * xref:uc-003.adoc[UC-003: Run in Git Hook]
 * xref:uc-004.adoc[UC-004: Multi-Module Build]
-* xref:traceability.adoc[Use-Case Traceability]

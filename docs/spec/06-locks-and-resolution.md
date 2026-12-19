@@ -11,7 +11,7 @@ SPDX-License-Identifier: CC-BY-NC-SA-4.0
 > **Implementation status:** Only the two Current sections describe shipped
 > behavior. Every later section is Future design.
 
-## Current: unlocked bootstrap resolution
+## Current: unlocked resolution
 
 `run build <project-root>` reads `<project-root>/.config/klx/pom.xml`, maps its
 exact BOM constraints through `jig`, and resolves that closure once. A cold
@@ -22,10 +22,8 @@ Build does not create or update `<project-root>/.var/lib/klx/kalyx.lock`. A
 legacy project-root `kalyx.lock` is ignored, even when its contents are invalid.
 There is no root-lock fallback, dual read, or dual write.
 
-Unlocked resolution is temporary bootstrap behavior until Kalyx builds and
-tests itself. It is not reproducible and does not verify transitive versions or
-artifact bytes against committed hashes. Removing this fallback later requires
-a separate design change.
+Unlocked resolution is not reproducible and does not verify transitive versions
+or artifact bytes against committed SHA-256 hashes.
 
 The engine preloads jig's dump-identified resolver classes before tool
 invocation. This avoids the observed cold-resolution class-loading deadlock. It
@@ -51,8 +49,7 @@ When that phase ships, a present canonical lock will select strict resolution:
 4. Verify every resolved artifact against its committed SHA-256.
 5. Compile production sources or run suites only after verification.
 
-A valid lock will override an invalid BOM. These rules are Future, not PR1
-behavior.
+A valid lock will override an invalid BOM. These rules are Future.
 
 ## Future: Lock Files Are Mandatory
 

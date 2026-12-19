@@ -35,6 +35,9 @@ SPDX-License-Identifier: CC-BY-NC-SA-4.0
 - Every Maven/test command uses `timeout --signal=TERM --kill-after=15s` with a stated bound. Exit 124/137 or surviving children fails without automatic retry.
 - Use `git c` with trailer `Assisted-by: Kimi:kimi-k3.1-pro`. Never force push or rebase.
 - Keep only one PR ready for review. Each merge needs the explicit `Approved, merge` choice for that PR's current state.
+- Use cases are living consumer-ready target specs, not records of current PR work. They may evolve when the consumer-ready promise changes; implementing behavior alone is not a reason to edit them.
+- Do not add Current, PR, or temporary implementation labels. Analyze each slice for compatibility and consumer-ready promise impact. Redesign any slice that boxes out a preserved target outcome.
+- Keep PR1's `docs/use-cases/` diff empty. Later PRs also require an empty diff unless they deliberately change the consumer-ready promise with rationale and review evidence; do not invent version assignments.
 
 ## Review Focus
 
@@ -51,7 +54,7 @@ Use this gate in every task after focused GREEN evidence:
 1. Commit with `git c` and push with `git p`. Open a draft PR if none exists.
 2. Sync with `ghb pr sync`, then run `ghb pr verify` on the draft.
 3. Run `timeout --signal=TERM --kill-after=15s 10m ./mvnw -q clean verify` once. Fix and push any failure manually; never retry a timeout automatically.
-4. Extract fresh XML test totals and merged coverage from that run. Confirm no surviving Maven/test processes and `git dc` exits 0.
+4. Extract fresh XML test totals and merged coverage from that run. Confirm no surviving Maven/test processes and `git dc` exits 0. Check `git diff origin/develop...HEAD -- docs/use-cases`: PR1 requires no output; later PRs permit only an intentional consumer-ready promise change with rationale and review evidence.
 5. Review the raw diff. Mark ready with `gh pr ready`, then run `ghb pr verify` again.
 6. Dispatch a fresh scoped reviewer. Fix Critical and Important findings, rerun the affected gate, and push before completion claims.
 7. Post `[kalix#NNN](url)` and request `Approved, merge`, `Review comments submitted`, or `Hold`.
@@ -69,7 +72,7 @@ Use this gate in every task after focused GREEN evidence:
 - Test: `module/cli/src/testIntegration/java/com/xenoterracide/kalyx/cli/{BuildCommandIT,CliProcess,CliProcessTest}.java`.
 - Test: `module/cli/src/test/java/com/xenoterracide/kalyx/cli/MainTest.java` with lock/test cases removed.
 - Test: engine BOM, resolver, workspace, and staging tests from the integration source.
-- Docs: the split spec/plan plus PR1-owned spec and traceability rows.
+- Docs: the split spec/plan plus PR1-owned technical specs. Do not modify use cases.
 
 **Interfaces:**
 - Produces: `ResolutionPlan(JigTool jig)` and `Resolution resolve(Path projectRoot)`.
@@ -119,7 +122,7 @@ Rerun Step 2. Run `MainTest`, `BomTest`, `ResolverTest`, `JigToolTest`, `Workspa
 
 Expected: all selected tests exit 0; no lockfile is created; formerly hanging cold resolution terminates normally.
 
-Update spec 01/02/06/07/09/11 and UC-001/UC-006 only for unlocked build behavior and staging. Mark strict lock verification as Future. Do not copy unrelated corpus rewrites.
+Update spec 01/02/06/07/09/11 only for unlocked build behavior and staging. Mark strict lock verification as Future. Do not copy unrelated corpus rewrites. Analyze all seven living use cases for compatibility and consumer-ready promise impact, especially UC-001 and UC-006. This PR changes no consumer-ready promise, so do not edit use cases or add Current rows. Keep test evidence in this plan and verify the `docs/use-cases/` diff is empty.
 
 - [ ] **Step 5: Commit, publish the draft, and close the old PR**
 
@@ -142,7 +145,7 @@ Expected: clean engine coverage >=0.90 and CLI coverage >=0.92; fresh tests/stat
 - Test: `module/engine/src/test/java/com/xenoterracide/kalyx/engine/{jig/ResolutionTest,suite/SuiteTest}.java`.
 - Test: `module/engine/src/testIntegration/java/com/xenoterracide/kalyx/engine/suite/**`.
 - Test: `module/cli/src/testIntegration/java/com/xenoterracide/kalyx/cli/TestCommandIT.java` and `module/cli/src/test/java/com/xenoterracide/kalyx/cli/TestVerbTest.java`.
-- Docs: PR2-owned suite/process spec and traceability rows.
+- Docs: PR2-owned suite/process technical specs. Evaluate consumer-ready impact without adding Current/PR labels.
 
 **Interfaces:**
 - Consumes: `ResolutionPlan.resolve(Path)` from Task 1.
@@ -180,7 +183,7 @@ Do not read or write a lock. Do not invoke `BuildVerb`. Preserve built-productio
 
 Rerun Step 2. Run all suite unit/IT classes, `TestVerbTest`, and `CliProcessTest` under bounded commands. Repeat the unlocked cold JUnit 6.1.3 success path five times; require five exit-0 runs and no survivors.
 
-Update spec 11 and UC-001/UC-003/UC-007 only for unlocked suite behavior, full-closure reads, and process lifecycle. Keep locked digest claims Future.
+Update spec 11 only for unlocked suite behavior, full-closure reads, and process lifecycle. Keep locked digest claims Future. Evaluate UC-001, UC-003, and UC-007 for compatibility and consumer-ready promise impact. Do not promote temporary unlocked behavior or invent version assignments. No use-case promise change is planned, so verify the `docs/use-cases/` diff is empty. Keep suite and process test evidence in this plan.
 
 - [ ] **Step 5: Commit and run the shared PR gate**
 
@@ -197,7 +200,7 @@ Expected: clean engine >=0.90 and CLI >=0.92; real JUnit 6.1.3; no lock model de
 - Delete: `module/config/**`.
 - Modify: root `pom.xml` and lock-model documentation.
 - Test: `module/lock/src/test/java/com/xenoterracide/kalyx/lock/KalyxLockTest.java`.
-- Docs: spec 01/03/04/06 and UC-005 model/schema/path sections only.
+- Docs: spec 01/03/04/06 model/schema/path sections only. Evaluate UC-005 consumer-ready impact without adding Current/PR labels.
 
 **Interfaces:**
 - Produces: strict `KalyxLock`, `LockedArtifact`, and `AdvisoryState` persistence.
@@ -224,7 +227,7 @@ Run unlocked `BuildCommandIT` and `TestCommandIT` under a 120-second bound. Expe
 
 - [ ] **Step 3: Document the model without claiming command support**
 
-Document the strict schema and canonical persistent-state location. Mark `run lock` and present-lock enforcement Future. Do not change unlocked command behavior.
+Document the strict schema and canonical persistent-state location. Mark `run lock` and present-lock enforcement Future. Do not change unlocked command behavior. Evaluate whether the persistence internals change UC-005's shared-configuration promise; no such change is planned, so verify the `docs/use-cases/` diff is empty.
 
 - [ ] **Step 4: Commit and run the shared PR gate**
 
@@ -243,7 +246,7 @@ Expected: lock coverage >=0.90, existing engine/CLI floors remain green, and no 
 - Extract/modify: `module/cli/src/main/java/com/xenoterracide/kalyx/cli/{LockCommand,LockVerb}.java` and `RunCommand.java`.
 - Test: lock generator/verifier/digest/cache tests and `LockCommandIT`.
 - Test: locked cases in `BuildCommandIT`, `TestCommandIT`, and `MainTest`.
-- Docs: lock generation, selection, verification, and locked traceability rows.
+- Docs: lock generation, selection, and verification technical specs. Evaluate consumer-ready impact without adding Current/PR labels.
 
 **Interfaces:**
 - Consumes: `ResolutionPlan.resolve(Path)` and lock persistence from Tasks 1–3.
@@ -287,7 +290,7 @@ Register `lock` in `RunCommand`. Only `LockVerb` invokes `KalyxLock.write`.
 
 Rerun Step 1. Run all engine lock/jig tests, `MainTest`, and all CLI integration tests under 120-second bounds. Repeat the locked cold JUnit 6.1.3 success plus downloaded-tamper pair five times; require five exit-0 Maven runs and expected CLI outcomes each time.
 
-Update specs 06/11 and all Current lock rows in UC-001/UC-002/UC-006/UC-007. Correct `does and no` to `does not mask ... and no` in the owning trace row. Keep dynamic ranges and post-self-hosting policy Future.
+Update specs 06/11 with lock generation, strict selection, resolved-set verification, and locked cold-cache behavior. Keep dynamic ranges and post-self-hosting policy Future. Evaluate UC-001, UC-002, UC-006, and UC-007 for compatibility and consumer-ready impact as strict locks land. Preserve documented target requirements without inventing version assignments or adding Current rows. No use-case promise rewrite is planned, so verify the `docs/use-cases/` diff is empty. Keep lock-selection and verification test evidence in this plan.
 
 - [ ] **Step 4: Commit and run the shared PR gate**
 
@@ -305,7 +308,7 @@ Expected: all three coverage floors pass; absent locks still permit unlocked com
 - Modify: `ResolutionPlan` and `LockGenerator` only to construct the no-argument resolver.
 - Test: `ResolverTest.java` and new `ResolverProcessTest.java`/`ResolverWorkerTest.java`.
 - Test: authentic cold locked/unlocked CLI paths.
-- Docs: resolver deadline, cleanup, and timeout trace rows.
+- Docs: resolver deadline, cleanup, and timeout technical specs. Evaluate consumer-ready impact without adding Current/PR labels.
 
 **Interfaces:**
 - Replaces `Resolver(JigTool)` with `Resolver()`.
@@ -340,13 +343,13 @@ On interruption, destroy the tree and restore interrupt status. On timeout, retu
 
 Rerun Step 1. Run all resolver/jig tests. Repeat authentic unlocked cold build/test success and the locked cold success/downloaded-tamper pair five times under 120-second bounds. Require no surviving processes.
 
-Update specs 06/11 and resolver trace rows with the exact deadline and cleanup contract. State that BOM lookup, parent cache writes, and argfile I/O are outside the closure-resolution bound. Do not claim automatic resume.
+Update specs 06/11 with the exact deadline and cleanup contract. State that BOM lookup, parent cache writes, and argfile I/O are outside the closure-resolution bound. Do not claim automatic resume. Evaluate all seven use cases for compatibility and consumer-ready promise impact. No promise change or version assignment is planned, so verify the `docs/use-cases/` diff is empty. Keep resolver lifecycle test evidence in this plan.
 
 - [ ] **Step 4: Commit and run the final shared PR gate**
 
 Commit `fix: bound jig resolution in a worker` with the required trailer. Push `split/05-resolver-bound` and open its draft.
 
-Expected: all three coverage floors pass, controlled timeout/interruption tests pass, all five PRs' documented Current behavior is present, and no earlier unlocked/locked contract regressed. Notify and wait for explicit merge approval.
+Expected: all three coverage floors pass, controlled timeout/interruption tests pass, all five PRs' documented technical behavior is present, and no earlier unlocked/locked contract regressed. Any use-case diff must implement a deliberate consumer-ready promise change with rationale and review evidence; otherwise it must be empty. Notify and wait for explicit merge approval.
 
 ---
 

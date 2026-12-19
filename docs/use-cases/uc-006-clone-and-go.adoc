@@ -14,19 +14,6 @@
 | Trigger | Developer clones repository and wants to build immediately
 |===
 
-== Implementation Status
-
-Only sections prefixed Current describe shipped behavior. The wrapper,
-launcher, and other scenarios below are Future design.
-
-A developer with the `run` binary installed can clone a project and build it
-without a dependency lock. A cold `jig` cache downloads the BOM closure before
-compilation. Build creates no canonical lock.
-
-Unlocked resolution is temporary bootstrap behavior. It is not reproducible
-and does not verify artifacts against committed SHA-256 hashes. Strict lock
-verification is Future.
-
 == Stakeholders and Interests
 
 *<<Developer>>*::
@@ -42,50 +29,6 @@ verification is Future.
 *<<CI/CD>>*::
   Wants same "clone and go" behavior in CI as local development.
   Needs reliable, repeatable builds without pre-installed tools.
-
-== Current Preconditions
-
-* The repository contains module descriptors and `.config/klx/pom.xml`.
-* The `run` binary is already installed.
-* Required artifact repositories are reachable when the cache is cold.
-* No dependency lock is required.
-
-== Current Postconditions
-
-=== Success Guarantee
-
-* `run build .` resolves the BOM closure once.
-* Missing artifacts may populate an empty `jig` cache.
-* Compiled classes appear under `out/<module>/classes`.
-* No canonical dependency lock appears.
-
-=== Minimal Guarantee
-
-* Failed compilation preserves last-good production classes.
-* The current slice does not download or select a Kalyx engine version.
-
-== Current Main Success Scenario
-
-. [[step-current-clone,Developer clones the unlocked project]] *Developer clones the unlocked project* +
-  _Developer runs `git clone git@github.com:company/project.git`._
-
-. [[step-current-run,Developer runs the installed build command]] *Developer runs the installed build command* +
-  _Developer runs `run build .` at the project root._
-
-. [[step-current-resolve,System resolves the clone's BOM closure]] *System resolves the clone's BOM closure* +
-  _System reads `.config/klx/pom.xml` and downloads any missing artifacts.
-  It reads and writes no dependency lock._
-
-. [[step-current-compile,System compiles the cloned workspace]] *System compiles the cloned workspace* +
-  _System compiles each module and leaves no canonical lock.
-  Successful completion stays silent._
-
-== Future: Strict Dependency Verification
-
-. [[step-future-verify,System verifies the clone's locked dependencies]] *System verifies the clone's locked dependencies* +
-  _A later phase resolves a present canonical lock, rejects missing or extra
-  artifacts, and verifies every SHA-256 before compilation.
-  Malformed existing locks fail without unlocked fallback._
 
 == Preconditions
 
@@ -282,4 +225,3 @@ Estimated: 100-1000 "clone and go" events per project per month.
 * xref:uc-001-developer-build-workflow.adoc[UC-001: Developer Build Workflow]
 * xref:uc-003-run-in-git-hook.adoc[UC-003: Run in Git Hook]
 * xref:uc-004-migrate-from-gradle.adoc[UC-004: Migrate from Gradle]
-* xref:traceability.adoc[Use-Case Traceability]

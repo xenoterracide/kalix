@@ -5,8 +5,7 @@
 > **Implementation status:** Future design except exact-only BOM resolution.
 > The current `.config/klx/pom.xml` BOM accepts exact versions only. Wildcards,
 > ranges, version strategies, YAML declarations, toolchains, publishing, and
-> `klx` commands below are unimplemented goals. Exact-only POM input is a
-> temporary Renovate-era limitation.
+> `klx` commands below are unimplemented goals.
 
 <!--
 SPDX-FileCopyrightText: Copyright © 2026 Caleb Cushing

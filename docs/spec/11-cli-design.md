@@ -16,7 +16,7 @@ SPDX-License-Identifier: CC-BY-NC-SA-4.0
 The command-line tool is `run`. The `engine` module owns BOM resolution and
 workspace compilation. The `cli` module owns `Main`, picocli adapters, and the
 build verb. Dependencies remain `cli -> engine`. The existing `config` module
-stays independent. No lock module exists in PR1.
+stays independent. No lock module exists.
 
 ### The parser is picocli
 

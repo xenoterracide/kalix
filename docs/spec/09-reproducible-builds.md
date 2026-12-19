@@ -8,7 +8,7 @@ SPDX-License-Identifier: CC-BY-NC-SA-4.0
 
 > **Status:** 🚧 Draft
 >
-> **Implementation status:** Future design. The current slice only compiles
+> **Implementation status:** Future design. The current build only compiles
 > production classes. Unlocked BOM resolution is not reproducible and is not
 > verified against committed SHA-256 hashes. The `klx` commands and
 > configuration below are unimplemented.

@@ -155,6 +155,17 @@ Each verb owns and closes one `Resolution`. `run test` does not invoke
 `BuildVerb` or reuse an argfile from another process. Its existing
 requirement for previously compiled production classes stays unchanged.
 
+### Picocli adapter boundary
+
+PR1's `BuildCommand` parser adapter and `BuildVerb` behavior class reflect the
+currently used picocli mutable-field injection. They are not a permanent
+architectural segregation or consumer-ready contract. These internal class
+names and boundaries may be collapsed or renamed when a supported picocli
+immutable-construction or binding API is adopted. Upstream support is
+prospective; no dependency change or PR1 rename is included. Later slices
+must not preserve `*Command`/`*Verb` splits merely for consistency. The public
+grammar and use-case promises do not depend on these internals.
+
 ## Stack
 
 ### PR1: unlocked `run build`
@@ -233,8 +244,7 @@ not the old missing-lock failure. Move lock-absence assertions from
 `Suite.defaultFor` resolution-based.
 
 Carry all remaining uncommitted resolved-set, cold JUnit 6.1.3, and locked
-verification fixes here. Correct the traceability typo `does and no` to
-`does not mask ... and no` in the owning row.
+verification fixes here.
 
 ### PR5: bounded resolver
 
@@ -262,20 +272,50 @@ interim limitation, not a resilience claim.
 
 ## Documentation ownership
 
-Each PR updates the spec sections and use-case rows for the behavior it
-ships. Do not put the whole corpus rewrite in PR1.
+Use cases under `docs/use-cases/` are living documents for the consumer-ready
+product promise, including first consumer-ready/1.0 requirements where
+documented. They are not records of current PR work. They may evolve when the
+consumer-ready promise changes; implementing behavior is not itself a reason
+to edit them. Do not add Current, PR, or temporary implementation labels.
+Later PRs must evaluate consumer-ready impact as features land.
 
-- PR1: unlocked build, staging, and compile trace rows.
-- PR2: unlocked suites and process lifecycle rows.
+Current technical behavior belongs in `docs/spec/`. Temporary rationale
+belongs in this design. PR/test evidence belongs in the Superpowers plan and
+ledger. Each PR updates only its owning technical spec sections:
+
+- PR1: unlocked build, staging, and compilation contracts.
+- PR2: unlocked suites and process lifecycle contracts.
 - PR3: lock JSON, schema, and persistent-state location.
 - PR4: lock generation, strict selection, resolved-set verification, and
-  locked cold-cache rows.
-- PR5: resolver deadline, cleanup, and timeout rows.
+  locked cold-cache behavior.
+- PR5: resolver deadline, cleanup, and timeout contracts.
 
-Mark unlocked resolution as temporary bootstrap behavior. The future
-self-hosting milestone is Kalyx building and testing this repository with
-Kalyx. Requiring a lock after that milestone is a separate design change,
+Unlocked resolution is temporary bootstrap behavior in this design. The
+future self-hosting milestone is Kalyx building and testing this repository
+with Kalyx. Requiring a lock after that milestone is a separate design change,
 not a silent behavior change in this stack.
+
+### Consumer-ready use-case compatibility
+
+This analysis preserves existing target requirements and assigns no versions.
+Temporary unlocked bootstrap behavior is not promoted to the consumer-ready
+contract. Strict locks, suites, wrappers, hooks, migration, and other future
+features require consumer-ready evaluation as they land. An existing Future
+label alone does not make a feature mandatory 1.0.
+
+| Use case | Compatibility and promise impact                                                                                                                 |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| UC-001   | Preserve locked, reproducible build and test. Unlocked slices do not change that promise; strict behavior is evaluated when it lands.            |
+| UC-002   | Preserve dynamic ranges. Exact-only bootstrap parsing is a slice limitation, not a consumer-ready restriction.                                   |
+| UC-003   | Hook suites remain outside this split. Landing them later requires consumer-ready evaluation, not an automatic Current row or version claim.     |
+| UC-004   | Migration remains outside this split; no promise or version assignment changes.                                                                  |
+| UC-005   | The shared-configuration target remains unchanged by internal persistence and module wiring.                                                     |
+| UC-006   | Strict committed-lock clone-and-go remains the target. Temporary unlocked installed-run behavior is not promoted to the consumer-ready contract. |
+| UC-007   | Exact pins and SHA-256 offline behavior remain the target. Unlocked mode is not offline readiness.                                               |
+
+Use cases may evolve when the consumer-ready promise changes. This split needs
+no use-case edits because it changes no such promise. A slice that boxes out
+a preserved target outcome must be redesigned.
 
 Historical design and plan records stay unchanged. Carry only records
 needed by their owning PR. Integration review reports under

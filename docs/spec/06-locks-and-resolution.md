@@ -7,8 +7,51 @@ SPDX-License-Identifier: CC-BY-NC-SA-4.0
 -->
 
 > **Status:** 🚧 Draft
+>
+> **Implementation status:** Only the two Current sections describe shipped
+> behavior. Every later section is Future design.
 
-## Lock Files Are Mandatory
+## Current: unlocked resolution
+
+`run build <project-root>` reads `<project-root>/.config/klx/pom.xml`, maps its
+exact BOM constraints through `jig`, and resolves that closure once. A cold
+cache may download artifacts. The build verb closes the returned resolution
+after compilation.
+
+Build does not create or update `<project-root>/.var/lib/klx/kalyx.lock`. A
+legacy project-root `kalyx.lock` is ignored, even when its contents are invalid.
+There is no root-lock fallback, dual read, or dual write.
+
+Unlocked resolution is not reproducible and does not verify transitive versions
+or artifact bytes against committed SHA-256 hashes.
+
+The engine preloads jig's dump-identified resolver classes before tool
+invocation. This avoids the observed cold-resolution class-loading deadlock. It
+is not a production timeout. Bounded resolver execution remains Future.
+
+## Current: exact-only BOM input
+
+The BOM accepts exact versions only. It rejects Maven ranges, blank versions,
+and wildcard suffixes before resolution. Literal qualifiers such as `1.0.0-x`
+remain valid. Dynamic ranges remain valid Future behavior.
+
+## Future: strict lock selection and verification
+
+A later lock phase writes `<project-root>/.var/lib/klx/kalyx.lock`. Only
+`run lock` will write it. Build and test will never update it.
+
+When that phase ships, a present canonical lock will select strict resolution:
+
+1. Read and validate the lock. Malformed, unreadable, or indeterminate input
+   fails without unlocked fallback.
+2. Resolve its exact pins once.
+3. Reject missing and extra resolved artifacts.
+4. Verify every resolved artifact against its committed SHA-256.
+5. Compile production sources or run suites only after verification.
+
+A valid lock will override an invalid BOM. These rules are Future.
+
+## Future: Lock Files Are Mandatory
 
 Kalyx **always** uses a lock file. There is no mode without locking.
 

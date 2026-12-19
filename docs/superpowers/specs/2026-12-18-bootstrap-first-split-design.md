@@ -303,15 +303,15 @@ contract. Strict locks, suites, wrappers, hooks, migration, and other future
 features require consumer-ready evaluation as they land. An existing Future
 label alone does not make a feature mandatory 1.0.
 
-| Use case | Compatibility and promise impact                                                                                                                 |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| UC-001   | Preserve locked, reproducible build and test. Unlocked slices do not change that promise; strict behavior is evaluated when it lands.            |
-| UC-002   | Preserve dynamic ranges. Exact-only bootstrap parsing is a slice limitation, not a consumer-ready restriction.                                   |
-| UC-003   | Hook suites remain outside this split. Landing them later requires consumer-ready evaluation, not an automatic Current row or version claim.     |
-| UC-004   | Migration remains outside this split; no promise or version assignment changes.                                                                  |
-| UC-005   | The shared-configuration target remains unchanged by internal persistence and module wiring.                                                     |
-| UC-006   | Strict committed-lock clone-and-go remains the target. Temporary unlocked installed-run behavior is not promoted to the consumer-ready contract. |
-| UC-007   | Exact pins and SHA-256 offline behavior remain the target. Unlocked mode is not offline readiness.                                               |
+| Use case | Compatibility and promise impact                                                                                                                    |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| UC-001   | Preserve locked, reproducible build and test. Unlocked slices do not change that promise; strict behavior is evaluated when it lands.               |
+| UC-002   | Preserve dynamic ranges. Exact-only bootstrap parsing is a slice limitation, not a consumer-ready restriction.                                      |
+| UC-003   | Git-hook workflows remain outside this split. Landing them later requires consumer-ready evaluation, not an automatic Current row or version claim. |
+| UC-004   | Migration remains outside this split; no promise or version assignment changes.                                                                     |
+| UC-005   | The shared-configuration target remains unchanged by internal persistence and module wiring.                                                        |
+| UC-006   | Strict committed-lock clone-and-go remains the target. Temporary unlocked installed-run behavior is not promoted to the consumer-ready contract.    |
+| UC-007   | Exact pins and SHA-256 offline behavior remain the target. Unlocked mode is not offline readiness.                                                  |
 
 Use cases may evolve when the consumer-ready promise changes. This split needs
 no use-case edits because it changes no such promise. A slice that boxes out

@@ -1,10 +1,6 @@
 {
   "name": "kalix",
-<<<<<<< before updating
   "packageManager": "pnpm@12.30.0",
-=======
-  "packageManager": "pnpm@12.29.0",
->>>>>>> after updating
   "private": true,
   "license": "PolyForm-Small-Business-1.0.0 OR PolyForm-Noncommercial-1.0.0",
   "devDependencies": {

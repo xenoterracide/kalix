@@ -1,6 +1,10 @@
 {
   "name": "kalix",
+<<<<<<< before updating
   "packageManager": "pnpm@12.30.0",
+=======
+  "packageManager": "pnpm@12.29.0",
+>>>>>>> after updating
   "private": true,
   "license": "PolyForm-Small-Business-1.0.0 OR PolyForm-Noncommercial-1.0.0",
   "devDependencies": {
@@ -16,7 +20,7 @@
     "check": "pnpm lint",
     "contribute": "sh .config/git/hooks/heal.sh",
     "lint:prettier": "prettier --ignore-unknown --cache --check '**'",
-    "lint:reuse": "pnpm reuse lint",
+    "lint:reuse": "pnpm reuse lint --quiet",
     "lint:shellcheck": "git ls-files -z -- '*.sh' '.envrc' ':(glob)**/git/hooks/*' | xargs -0 shellcheck",
     "precontribute": "npm run setup:corepack",
     "reuse": "uv run --frozen --group dev reuse",

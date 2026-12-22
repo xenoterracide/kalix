@@ -28,7 +28,7 @@ SPDX-License-Identifier: CC0-1.0
     <errorprone.annotations.version>2.54.0</errorprone.annotations.version>
     <jsr305.version>3.0.2</jsr305.version>
     <checker-qual.version>4.5.0</checker-qual.version>
-    <logback-classic.version>1.6.9</logback-classic.version>
+    <logback-classic.version>1.6.10</logback-classic.version>
     <errorprone.core.version>2.54.0</errorprone.core.version>
     <nullaway.version>0.14.4</nullaway.version>
     <maven-jar-plugin.version>3.5.1</maven-jar-plugin.version>

@@ -29,7 +29,7 @@ note. Libraries serve domains the JDK cannot: picocli (CLI), log4j
 
 ## Consequences
 
-- `engine.internal.FileTrees` owns the walk-and-delete idiom. No second
+- `engine.internal.FileTools` owns the walk-and-delete idiom. No second
   private copy.
 - The lock file's JSON is the next real choice: a strict hand-rolled
   writer and reader, or a library. The lock phase's design decides.

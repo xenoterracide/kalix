@@ -4,6 +4,7 @@
 
 package com.xenoterracide.kalyx.engine.workspace;
 
+import com.xenoterracide.kalyx.engine.internal.FileTrees;
 import com.xenoterracide.kalyx.engine.internal.StagedCompileOutput;
 import com.xenoterracide.kalyx.engine.jig.Resolution;
 import com.xenoterracide.tools.java.util.ObjectTools;
@@ -58,6 +59,8 @@ public final class Workspace {
 
   private static final String OUTPUT_OPTION = "-d";
 
+  private final Logger log = LogManager.getLogger(this.getClass());
+
   private final Path root;
 
   /**
@@ -107,7 +110,7 @@ public final class Workspace {
         DescriptorCompiler.compileDescriptors(scanned, DescriptorCompiler.externalModules(externalJars, stubs), output);
         return workspaceFacts(scanned, readFacts(output));
       } finally {
-        deleteRecursively(workspace);
+        this.deleteWorkspace(workspace);
       }
     } catch (IOException e) {
       throw new UncheckedIOException("could not read the descriptors of " + this.root, e);
@@ -317,17 +320,11 @@ public final class Workspace {
     args.add(resolution.joinedModulePath(siblings));
   }
 
-  private static void deleteRecursively(Path root) throws IOException {
-    try (var files = Files.walk(root)) {
-      files.sorted(Comparator.reverseOrder()).forEach(Workspace::delete);
-    }
-  }
-
-  private static void delete(Path file) {
+  private void deleteWorkspace(Path workspace) {
     try {
-      Files.delete(file);
+      FileTrees.deleteRecursively(workspace);
     } catch (IOException e) {
-      throw new UncheckedIOException("could not delete " + file, e);
+      this.log.warn("could not delete the descriptor workspace {}", workspace, e);
     }
   }
 

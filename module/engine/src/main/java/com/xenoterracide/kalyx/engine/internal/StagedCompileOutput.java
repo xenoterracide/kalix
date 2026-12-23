@@ -10,7 +10,6 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.util.Comparator;
 import java.util.Objects;
 import java.util.Optional;
 import org.apache.logging.log4j.LogManager;
@@ -101,7 +100,7 @@ public final class StagedCompileOutput implements AutoCloseable {
   @Override
   public void close() throws IOException {
     if (Files.exists(this.directory, LinkOption.NOFOLLOW_LINKS)) {
-      deleteRecursively(this.directory);
+      FileTrees.deleteRecursively(this.directory);
     }
   }
 
@@ -131,17 +130,9 @@ public final class StagedCompileOutput implements AutoCloseable {
       var directory = backup.orElseThrow();
       try {
         Files.move(directory.resolve(PREVIOUS), this.destination, StandardCopyOption.ATOMIC_MOVE);
-        deleteRecursively(directory);
+        FileTrees.deleteRecursively(directory);
       } catch (IOException | UncheckedIOException | UnsupportedOperationException | SecurityException e) {
         primary.addSuppressed(e);
-      }
-    }
-  }
-
-  private static void deleteRecursively(Path root) throws IOException {
-    try (var files = Files.walk(root)) {
-      for (var file : files.sorted(Comparator.reverseOrder()).toList()) {
-        Files.delete(file);
       }
     }
   }
@@ -153,7 +144,7 @@ public final class StagedCompileOutput implements AutoCloseable {
     }
 
     void deleteRecursively(Path root) throws IOException {
-      StagedCompileOutput.deleteRecursively(root);
+      FileTrees.deleteRecursively(root);
     }
   }
 }

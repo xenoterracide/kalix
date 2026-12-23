@@ -15,7 +15,7 @@ import org.apache.logging.log4j.Logger;
 /** The engine's gateway to the JDK's Java compiler. */
 public final class Javac {
 
-  private static final Logger LOG = LogManager.getLogger();
+  private final Logger log = LogManager.getLogger(this.getClass());
 
   private final ToolProvider tool;
 
@@ -48,7 +48,7 @@ public final class Javac {
     var err = new StringWriter();
     var start = System.nanoTime();
     var code = this.tool.run(new PrintWriter(out), new PrintWriter(err), args.toArray(String[]::new));
-    LOG.debug("javac {} in {}", (Object) args, Duration.ofNanos(System.nanoTime() - start));
+    this.log.debug("javac {} in {}", (Object) args, Duration.ofNanos(System.nanoTime() - start));
     if (code != 0) {
       throw new IllegalStateException(failureLabel + " failed (exit " + code + "):\n" + out + err);
     }

@@ -27,12 +27,13 @@ public final class JigTool {
 
   private static final String JIG_MODULE = "com.netflix.tools.jig";
 
-  private static final Logger LOG = LogManager.getLogger();
+  private final Logger log = LogManager.getLogger(this.getClass());
 
   private final ToolProvider tool;
 
   JigTool(ToolProvider tool) {
     this.tool = tool;
+    this.log.debug("jig's tool provider located: {}", tool.getClass().getTypeName());
   }
 
   /**
@@ -48,7 +49,6 @@ public final class JigTool {
       .findFirst()
       .map(ServiceLoader.Provider::get)
       .orElseThrow(() -> new IllegalStateException("no ToolProvider provided by module " + JIG_MODULE));
-    LOG.debug("jig's tool provider located: {}", tool.getClass().getTypeName());
     return new JigTool(tool);
   }
 
@@ -69,7 +69,7 @@ public final class JigTool {
     Objects.requireNonNull(err, "err");
     Objects.requireNonNull(args, "args");
     warmResolverClasses();
-    LOG.debug("jig {}", (Object) args);
+    this.log.debug("jig {}", (Object) args);
     return this.tool.run(out, err, args);
   }
 

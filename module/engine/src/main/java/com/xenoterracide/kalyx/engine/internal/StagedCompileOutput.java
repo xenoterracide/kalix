@@ -19,13 +19,13 @@ import org.apache.logging.log4j.Logger;
 /** A compilation output directory staged beside its last-good destination. */
 public final class StagedCompileOutput implements AutoCloseable {
 
-  private static final Logger LOG = LogManager.getLogger();
-
   private static final String PREVIOUS = "previous";
 
   private static final String STAGING_SUFFIX = ".staging-";
 
   private static final String BACKUP_SUFFIX = ".backup-";
+
+  private final Logger log = LogManager.getLogger(this.getClass());
 
   private final Path destination;
 
@@ -88,7 +88,7 @@ public final class StagedCompileOutput implements AutoCloseable {
       try {
         this.backupOperations.deleteRecursively(directory);
       } catch (IOException | UncheckedIOException | UnsupportedOperationException | SecurityException e) {
-        LOG.warn("could not delete committed output backup {}; retaining remaining old bytes", directory, e);
+        this.log.warn("could not delete committed output backup {}; retaining remaining old bytes", directory, e);
       }
     }
   }

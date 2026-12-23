@@ -20,7 +20,7 @@ import org.apache.logging.log4j.Logger;
  */
 final class BuildVerb {
 
-  private static final Logger LOG = LogManager.getLogger();
+  private final Logger log = LogManager.getLogger(this.getClass());
 
   private final Path root;
 
@@ -45,7 +45,7 @@ final class BuildVerb {
    * @throws java.io.UncheckedIOException when the workspace cannot be walked
    */
   void execute() {
-    LOG.info("building {}", this.root);
+    this.log.info("building {}", this.root);
     try (var resolution = new ResolutionPlan(this.jig).resolve(this.root)) {
       new Workspace(this.root).compileAll(resolution);
     }

@@ -13,7 +13,7 @@ import picocli.CommandLine;
  */
 public final class Main {
 
-  private static final Logger LOG = LogManager.getLogger();
+  private static final Logger LOG = LogManager.getLogger(Main.class);
 
   private Main() {}
 

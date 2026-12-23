@@ -58,8 +58,6 @@ public final class Workspace {
 
   private static final String OUTPUT_OPTION = "-d";
 
-  private static final Logger LOG = LogManager.getLogger();
-
   private final Path root;
 
   /**
@@ -334,6 +332,8 @@ public final class Workspace {
   }
 
   private static final class DescriptorCompiler {
+
+    private static final Logger LOG = LogManager.getLogger(DescriptorCompiler.class);
 
     private DescriptorCompiler() {}
 

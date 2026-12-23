@@ -24,7 +24,7 @@ import org.apache.logging.log4j.Logger;
  */
 public final class Resolver {
 
-  private static final Logger LOG = LogManager.getLogger();
+  private final Logger log = LogManager.getLogger(this.getClass());
 
   private final JigTool jig;
 
@@ -68,7 +68,7 @@ public final class Resolver {
     if (requirements.isEmpty()) {
       return Resolution.empty();
     }
-    LOG.debug("resolving the closure of the pins {}", requirements);
+    this.log.debug("resolving the closure of the pins {}", requirements);
     var args = resolveArgs(requirements);
     try {
       var argfile = Files.createTempFile(tempPrefix, ".args");
@@ -95,7 +95,7 @@ public final class Resolver {
         throw new IllegalStateException("jig resolve failed (exit " + code + "):\n" + out + err);
       }
       var resolved = Resolution.parse(argfile);
-      LOG.debug("the closure resolves {} root modules", resolved.addModules().size());
+      this.log.debug("the closure resolves {} root modules", resolved.addModules().size());
       retainArgfile.set(true);
       return resolved;
     }

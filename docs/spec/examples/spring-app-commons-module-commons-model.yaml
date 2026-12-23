@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: Copyright © 2026 Caleb Cushing
+# SPDX-FileCopyrightText: 2026 Caleb Cushing
 #
 # SPDX-License-Identifier: CC0-1.0
 
@@ -6,7 +6,7 @@
 # Compare to: module/commons-model/build.gradle.kts
 
 #
-SPDX-FileCopyrightText: Copyright © 2023-2026 Caleb Cushing
+SPDX-FileCopyrightText: 2023-2026 Caleb Cushing
 SPDX-License-Identifier: MIT
 
 # Inherits everything from root - zero additional config needed for basics

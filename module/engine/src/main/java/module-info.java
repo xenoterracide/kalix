@@ -2,10 +2,12 @@
 //
 // SPDX-License-Identifier: PolyForm-Small-Business-1.0.0 OR PolyForm-Noncommercial-1.0.0
 
+import org.jspecify.annotations.NullMarked;
+
 /**
  * Kalyx engine module: build and resolution behavior.
  */
-module com.xenoterracide.kalyx.engine {
+@NullMarked module com.xenoterracide.kalyx.engine {
   requires static org.jspecify;
   requires com.netflix.tools.jig;
   requires org.apache.logging.log4j;

@@ -2,10 +2,12 @@
 //
 // SPDX-License-Identifier: PolyForm-Small-Business-1.0.0 OR PolyForm-Noncommercial-1.0.0
 
+import org.jspecify.annotations.NullMarked;
+
 /**
  * Kalyx CLI module: the run binary.
  */
-module com.xenoterracide.kalyx.cli {
+@NullMarked module com.xenoterracide.kalyx.cli {
   requires static org.jspecify;
   requires com.xenoterracide.kalyx.engine;
   requires info.picocli;

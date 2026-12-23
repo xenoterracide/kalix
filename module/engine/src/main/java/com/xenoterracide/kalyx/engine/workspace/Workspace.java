@@ -63,13 +63,20 @@ public final class Workspace {
 
   private final Path root;
 
+  private final CleanupOperations cleanupOperations;
+
   /**
    * Binds the workspace to its normalized absolute project root.
    *
    * @param projectRoot the project root holding {@code src/<module>/main/java}
    */
   public Workspace(Path projectRoot) {
+    this(projectRoot, new CleanupOperations());
+  }
+
+  Workspace(Path projectRoot, CleanupOperations cleanupOperations) {
     this.root = Objects.requireNonNull(projectRoot, "projectRoot").toAbsolutePath().normalize();
+    this.cleanupOperations = cleanupOperations;
   }
 
   /**
@@ -322,8 +329,8 @@ public final class Workspace {
 
   private void deleteWorkspace(Path workspace) {
     try {
-      FileTrees.deleteRecursively(workspace);
-    } catch (IOException e) {
+      this.cleanupOperations.deleteRecursively(workspace);
+    } catch (IOException | UncheckedIOException e) {
       this.log.warn("could not delete the descriptor workspace {}", workspace, e);
     }
   }
@@ -456,6 +463,13 @@ public final class Workspace {
       this.chain.remove(name);
       this.done.add(name);
       this.ordered.add(module);
+    }
+  }
+
+  static class CleanupOperations {
+
+    void deleteRecursively(Path root) throws IOException {
+      FileTrees.deleteRecursively(root);
     }
   }
 }

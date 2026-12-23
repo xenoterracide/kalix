@@ -181,7 +181,6 @@ Deliver:
 - picocli `run build`, common error boundary, and exit codes;
 - cold-cache unlocked build without a preceding `run lock`;
 - no lockfile creation;
-- dump-identified jig class preloading;
 - bounded test-only `CliProcess` and its regression.
 
 Carry the uncommitted staging commit-point fix and test-harness lifecycle
@@ -266,9 +265,10 @@ the closure-resolution deadline. Do not claim every jig operation is
 bounded. Report an unkillable OS survivor instead of waiting forever.
 Controlled tests use killable trees and assert no survivors.
 
-Class preloading lands in PR1 to avoid the known deadlock in earlier PRs.
-It is not a production timeout. Until PR5, this remains an explicit
-interim limitation, not a resilience claim.
+No class preloading: loading jig's non-exported classes is the coupling
+the module system exists to prevent. The observed cold-resolution deadlock
+is accepted until PR5's bounded resolver owns the risk. Until then this
+remains an explicit interim limitation, not a resilience claim.
 
 ## Documentation ownership
 

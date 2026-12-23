@@ -47,9 +47,9 @@ A cold cache may download artifacts. Build never creates
 Unlocked resolution is not reproducible and is not verified against committed
 SHA-256 hashes. Strict lock verification and `run test` remain Future.
 
-`JigTool` preloads the dump-identified resolver classes before invoking jig.
-This avoids the observed cold parallel-resolution deadlock. It is not a
-production lifecycle bound. The bounded resolver worker remains Future.
+`JigTool` invokes jig only through its tool provider and loads none of
+jig's non-exported classes. The observed cold parallel-resolution deadlock
+is accepted until the bounded resolver worker (Future) owns the risk.
 
 Each module compiles by direct source listing into `out/<module>/classes`.
 Compilation writes to a sibling staging directory. Failure removes staging and

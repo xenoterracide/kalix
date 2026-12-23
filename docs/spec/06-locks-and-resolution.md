@@ -25,9 +25,9 @@ There is no root-lock fallback, dual read, or dual write.
 Unlocked resolution is not reproducible and does not verify transitive versions
 or artifact bytes against committed SHA-256 hashes.
 
-The engine preloads jig's dump-identified resolver classes before tool
-invocation. This avoids the observed cold-resolution class-loading deadlock. It
-is not a production timeout. Bounded resolver execution remains Future.
+The engine loads none of jig's non-exported classes. The observed
+cold-resolution class-loading deadlock is accepted instead. Bounded
+resolver execution remains Future.
 
 ## Current: exact-only BOM input
 

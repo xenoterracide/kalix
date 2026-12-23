@@ -68,28 +68,8 @@ public final class JigTool {
     Objects.requireNonNull(out, "out");
     Objects.requireNonNull(err, "err");
     Objects.requireNonNull(args, "args");
-    warmResolverClasses();
     this.log.debug("jig {}", (Object) args);
     return this.tool.run(out, err, args);
-  }
-
-  private static void warmResolverClasses() {
-    // Jig's cold parallel resolution can deadlock when JPMS class loading and JarFile locks
-    // first meet on virtual threads. Load the dump-identified classes before starting that work.
-    try {
-      Class.forName(
-        "com.netflix.tools.jig.internal.org.eclipse.aether.internal.impl.PrioritizedComponents",
-        true,
-        JigTool.class.getClassLoader()
-      );
-      Class.forName(
-        "com.netflix.tools.jig.internal.org.apache.maven.api.model.Organization",
-        true,
-        JigTool.class.getClassLoader()
-      );
-    } catch (ClassNotFoundException e) {
-      throw new IllegalStateException("could not load jig's resolver classes", e);
-    }
   }
 
   /**

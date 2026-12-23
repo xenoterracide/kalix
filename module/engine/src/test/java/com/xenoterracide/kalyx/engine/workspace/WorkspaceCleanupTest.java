@@ -67,7 +67,7 @@ class WorkspaceCleanupTest {
     return this.tempDir;
   }
 
-  private static final class CleanupFailure extends Workspace.CleanupOperations {
+  private static final class CleanupFailure implements Workspace.CleanupOperations {
 
     private final IOException failure;
 
@@ -76,12 +76,12 @@ class WorkspaceCleanupTest {
     }
 
     @Override
-    void deleteRecursively(Path root) throws IOException {
+    public void deleteRecursively(Path root) throws IOException {
       throw this.failure;
     }
   }
 
-  private static final class UncheckedCleanupFailure extends Workspace.CleanupOperations {
+  private static final class UncheckedCleanupFailure implements Workspace.CleanupOperations {
 
     private final UncheckedIOException failure;
 
@@ -90,7 +90,7 @@ class WorkspaceCleanupTest {
     }
 
     @Override
-    void deleteRecursively(Path root) {
+    public void deleteRecursively(Path root) {
       throw this.failure;
     }
   }

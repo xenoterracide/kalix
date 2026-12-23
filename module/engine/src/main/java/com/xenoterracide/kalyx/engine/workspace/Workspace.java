@@ -71,7 +71,7 @@ public final class Workspace {
    * @param projectRoot the project root holding {@code src/<module>/main/java}
    */
   public Workspace(Path projectRoot) {
-    this(projectRoot, new CleanupOperations());
+    this(projectRoot, FileTools::deleteRecursively);
   }
 
   Workspace(Path projectRoot, CleanupOperations cleanupOperations) {
@@ -474,10 +474,14 @@ public final class Workspace {
     }
   }
 
-  static class CleanupOperations {
-
-    void deleteRecursively(Path root) throws IOException {
-      FileTools.deleteRecursively(root);
-    }
+  /** Best-effort deletion of a workspace tree the engine no longer needs. */
+  interface CleanupOperations {
+    /**
+     * Deletes a directory and everything under it, children first.
+     *
+     * @param root the directory tree to delete
+     * @throws IOException when the walk or any delete fails
+     */
+    void deleteRecursively(Path root) throws IOException;
   }
 }

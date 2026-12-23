@@ -37,9 +37,9 @@ public final class Workspace {
     "\\brequires\\s+(?:static\\s+|transitive\\s+)*([\\w.]+)\\s*;"
   );
 
-  private static final Pattern BLOCK_COMMENTS = Pattern.compile("(?s)/\\*.*?\\*/");
-
-  private static final Pattern LINE_COMMENTS = Pattern.compile("//[^\n]*");
+  private static final Pattern NON_CODE = Pattern.compile(
+    "//[^\n]*|(?s)/\\*.*?\\*/|\"\"\"(?s:(?:[^\\\\]|\\\\.)*?)\"\"\"|\"(?:[^\"\\\\\n]|\\\\.)*\""
+  );
 
   private static final String SRC_DIR = "src";
 
@@ -342,7 +342,7 @@ public final class Workspace {
     private DescriptorCompiler() {}
 
     private static ModuleFacts scan(Path source) throws IOException {
-      var text = stripComments(Files.readString(source));
+      var text = stripCommentsAndLiterals(Files.readString(source));
       var declaration = MODULE_DECLARATION.matcher(text);
       if (!declaration.find()) {
         throw new IllegalStateException("no module declaration in " + source);
@@ -355,8 +355,16 @@ public final class Workspace {
       return new ModuleFacts(declaration.group(1), List.copyOf(requires));
     }
 
-    private static String stripComments(String source) {
-      return LINE_COMMENTS.matcher(BLOCK_COMMENTS.matcher(source).replaceAll(" ")).replaceAll(" ");
+    // literal contents are not declarations: an annotation value such as
+    // @Deprecated(since = "module not.real") must never feed the scan
+    private static String stripCommentsAndLiterals(String source) {
+      var cleaned = new StringBuilder(source.length());
+      var matcher = NON_CODE.matcher(source);
+      while (matcher.find()) {
+        matcher.appendReplacement(cleaned, " ");
+      }
+      matcher.appendTail(cleaned);
+      return cleaned.toString();
     }
 
     private static Set<String> unobservableRequires(List<WorkspaceModule> sources, List<Path> externalJars) {

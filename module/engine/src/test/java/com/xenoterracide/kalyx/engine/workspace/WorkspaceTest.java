@@ -101,6 +101,30 @@ class WorkspaceTest {
   }
 
   @Test
+  void readIgnoresDeclarationsInsideStringLiterals() throws Exception {
+    var root = this.tempDir;
+    var source = root.resolve("src/com.example.app/main/java");
+    Files.createDirectories(source);
+    Files.writeString(
+      source.resolve("module-info.java"),
+      """
+      @Deprecated(since = "module not.real; requires evil;")
+      module com.example.app {
+      }
+      """
+    );
+
+    var facts = readFacts(root, List.of());
+
+    assertThat(facts)
+      .singleElement()
+      .satisfies(module -> {
+        assertThat(module.module()).isEqualTo("com.example.app");
+        assertThat(module.requires()).isEmpty();
+      });
+  }
+
+  @Test
   void readWorkspaceAssociatesTheDeclaredModuleNotTheDirName() throws Exception {
     var root = this.tempDir;
     writeModuleTo(root, "com.example.app", "java.logging");

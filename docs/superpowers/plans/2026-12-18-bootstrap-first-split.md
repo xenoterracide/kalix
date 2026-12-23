@@ -112,7 +112,7 @@ Expected: exit 1 at the temporary plan failure or the old missing-lock behavior.
 
 Implement `ResolutionPlan.resolve(Path)` exactly as the Interfaces block states. Change `BuildVerb` to consume it without reading or verifying a lock. Register only `build` in `RunCommand`. Change build CLI text to describe BOM resolution, not lock verification.
 
-Include `JigTool`'s dump-identified class preloading. Include the staging commit-point fix: successful replacement is the commit point, later backup cleanup is best effort, and no rollback uses a partially deleted backup.
+Include the staging commit-point fix: successful replacement is the commit point, later backup cleanup is best effort, and no rollback uses a partially deleted backup.
 
 Do not add `Resolver.resolve(List<LockedArtifact>)`, `JigCache`, `LockVerifier`, or any lock-module dependency.
 
@@ -337,7 +337,7 @@ Implement `ResolverProcess` with one shared deadline: five minutes total, execut
 
 Implement `ResolverWorker` as the real-provider entry point. Move fake-provider tests to package-private worker seams. Replace `Resolver(JigTool)` with `Resolver()` and update `ResolutionPlan`/`LockGenerator`. Preserve public `resolve` methods, argfile ownership, nonzero diagnostics, exact pins, and verification order.
 
-On interruption, destroy the tree and restore interrupt status. On timeout, return CLI exit 1 through the existing error boundary. Do not retry. Keep PR1 class preloading in the worker.
+On interruption, destroy the tree and restore interrupt status. On timeout, return CLI exit 1 through the existing error boundary. Do not retry. Do not preload jig's internals: the deadline owns the cold-resolution deadlock risk PR1 accepted.
 
 - [ ] **Step 3: Verify focused GREEN and update PR5 docs**
 

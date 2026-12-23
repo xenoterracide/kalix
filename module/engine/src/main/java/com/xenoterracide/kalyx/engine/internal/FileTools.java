@@ -10,9 +10,9 @@ import java.nio.file.Path;
 import java.util.Comparator;
 
 /** File-tree operations on directories the engine owns. */
-public final class FileTrees {
+public final class FileTools {
 
-  private FileTrees() {}
+  private FileTools() {}
 
   /**
    * Deletes a directory and everything under it, children first.

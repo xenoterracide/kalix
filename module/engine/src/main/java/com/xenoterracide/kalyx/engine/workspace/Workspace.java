@@ -4,7 +4,7 @@
 
 package com.xenoterracide.kalyx.engine.workspace;
 
-import com.xenoterracide.kalyx.engine.internal.FileTrees;
+import com.xenoterracide.kalyx.engine.internal.FileTools;
 import com.xenoterracide.kalyx.engine.internal.StagedCompileOutput;
 import com.xenoterracide.kalyx.engine.jig.Resolution;
 import com.xenoterracide.tools.java.util.ObjectTools;
@@ -477,7 +477,7 @@ public final class Workspace {
   static class CleanupOperations {
 
     void deleteRecursively(Path root) throws IOException {
-      FileTrees.deleteRecursively(root);
+      FileTools.deleteRecursively(root);
     }
   }
 }

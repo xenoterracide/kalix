@@ -100,7 +100,7 @@ public final class StagedCompileOutput implements AutoCloseable {
   @Override
   public void close() throws IOException {
     if (Files.exists(this.directory, LinkOption.NOFOLLOW_LINKS)) {
-      FileTrees.deleteRecursively(this.directory);
+      FileTools.deleteRecursively(this.directory);
     }
   }
 
@@ -130,7 +130,7 @@ public final class StagedCompileOutput implements AutoCloseable {
       var directory = backup.orElseThrow();
       try {
         Files.move(directory.resolve(PREVIOUS), this.destination, StandardCopyOption.ATOMIC_MOVE);
-        FileTrees.deleteRecursively(directory);
+        FileTools.deleteRecursively(directory);
       } catch (IOException | UncheckedIOException | UnsupportedOperationException | SecurityException e) {
         primary.addSuppressed(e);
       }
@@ -144,7 +144,7 @@ public final class StagedCompileOutput implements AutoCloseable {
     }
 
     void deleteRecursively(Path root) throws IOException {
-      FileTrees.deleteRecursively(root);
+      FileTools.deleteRecursively(root);
     }
   }
 }

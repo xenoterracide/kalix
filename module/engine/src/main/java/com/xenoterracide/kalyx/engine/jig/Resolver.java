@@ -54,7 +54,7 @@ public final class Resolver {
     return this.run(requirements, "kalyx-resolve-", "could not resolve the BOM closure");
   }
 
-  private static ArrayList<String> resolveArgs(List<String> requirements) {
+  private static List<String> resolveArgs(List<String> requirements) {
     var args = new ArrayList<String>();
     for (var requirement : requirements) {
       args.add("--add-requires");
@@ -78,7 +78,7 @@ public final class Resolver {
     }
   }
 
-  private Resolution resolve(ArrayList<String> args, Path argfile) throws IOException {
+  private Resolution resolve(List<String> args, Path argfile) throws IOException {
     var retainArgfile = new AtomicBoolean();
     try (
       var cleanup = (Closeable) () -> {

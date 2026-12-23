@@ -22,7 +22,7 @@ SPDX-License-Identifier: CC-BY-NC-SA-4.0
 - No `--unlocked` flag, permanent mode setting, implicit lock write, or automatic resolver retry.
 - Absent canonical lock means unlocked BOM resolution. Present valid lock means exact resolved-set and SHA-256 verification.
 - Malformed, unreadable, or indeterminate canonical lock input fails. Never fall back to unlocked resolution.
-- Canonical lock: `.var/lib/klx/kalyx.lock`. Ignore legacy root `kalyx.lock`.
+- Canonical lock: `.local/share/klx/kalyx.lock`. Ignore legacy root `kalyx.lock`.
 - Only `run lock` writes the canonical lock. Build and test never create or update it.
 - Resolve once per verb invocation and close one `Resolution`. `run test` does not invoke `run build`.
 - Exact-only BOM input remains a temporary Renovate-era constraint. Dynamic ranges remain valid future behavior.
@@ -94,7 +94,7 @@ Add `BuildCommandIT.runBuildWithoutALockResolvesTheBomAndWritesNoLock`:
 - no canonical or legacy lock exists before invocation;
 - real BOM and real jig resolve the sample;
 - exit 0 and expected production classes exist;
-- `.var/lib/klx/kalyx.lock` does not exist afterward.
+- `.local/share/klx/kalyx.lock` does not exist afterward.
 
 Add a cold-cache variant with isolated empty `XDG_CACHE_HOME`. Add `runBuildIgnoresALegacyRootLock`, which places a syntactically invalid legacy root lock and still builds unlocked without creating a canonical lock.
 
@@ -252,7 +252,7 @@ Expected: lock coverage >=0.90, existing engine/CLI floors remain green, and no 
 - Consumes: `ResolutionPlan.resolve(Path)` and lock persistence from Tasks 1–3.
 - Adds: `Resolver.resolve(List<LockedArtifact> pins)` with true-GAV cold-cache mapping.
 - `ResolutionPlan` keeps its public signature. It verifies internally on the locked path and returns the still-open `Resolution`.
-- Only `LockVerb.execute()` writes `KalyxLock` to `<root>/.var/lib/klx/kalyx.lock`.
+- Only `LockVerb.execute()` writes `KalyxLock` to `<root>/.local/share/klx/kalyx.lock`.
 
 - [ ] **Step 1: Write lock-selection and verification tests**
 

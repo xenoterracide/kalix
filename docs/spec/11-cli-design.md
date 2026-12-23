@@ -43,7 +43,7 @@ try-with-resources in `BuildVerb` owns and closes the returned `Resolution`.
 Build resolves the BOM once per invocation.
 
 A cold cache may download artifacts. Build never creates
-`.var/lib/klx/kalyx.lock` and ignores a legacy project-root `kalyx.lock`.
+`.local/share/klx/kalyx.lock` and ignores a legacy project-root `kalyx.lock`.
 Unlocked resolution is not reproducible and is not verified against committed
 SHA-256 hashes. Strict lock verification and `run test` remain Future.
 

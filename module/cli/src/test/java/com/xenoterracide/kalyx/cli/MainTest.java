@@ -66,7 +66,7 @@ class MainTest {
     assertThat(outcome.out()).isEmpty();
     assertThat(outcome.err()).isEmpty();
     assertThat(root.resolve("out/com.example.app/classes/module-info.class")).isRegularFile();
-    assertThat(root.resolve(".var/lib/klx/kalyx.lock")).doesNotExist();
+    assertThat(root.resolve(".local/share/klx/kalyx.lock")).doesNotExist();
   }
 
   @Test

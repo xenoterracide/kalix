@@ -15,7 +15,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 class BuildCommandIT {
 
-  private static final String CANONICAL_LOCK = ".var/lib/klx/kalyx.lock";
+  private static final String CANONICAL_LOCK = ".local/share/klx/kalyx.lock";
 
   @TempDir
   private Path tempDir;

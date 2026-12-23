@@ -18,7 +18,7 @@ exact BOM constraints through `jig`, and resolves that closure once. A cold
 cache may download artifacts. The build verb closes the returned resolution
 after compilation.
 
-Build does not create or update `<project-root>/.var/lib/klx/kalyx.lock`. A
+Build does not create or update `<project-root>/.local/share/klx/kalyx.lock`. A
 legacy project-root `kalyx.lock` is ignored, even when its contents are invalid.
 There is no root-lock fallback, dual read, or dual write.
 
@@ -37,7 +37,7 @@ remain valid. Dynamic ranges remain valid Future behavior.
 
 ## Future: strict lock selection and verification
 
-A later lock phase writes `<project-root>/.var/lib/klx/kalyx.lock`. Only
+A later lock phase writes `<project-root>/.local/share/klx/kalyx.lock`. Only
 `run lock` will write it. Build and test will never update it.
 
 When that phase ships, a present canonical lock will select strict resolution:
@@ -58,7 +58,8 @@ Kalyx **always** uses a lock file. There is no mode without locking.
 ```
 my-project/
 ├── kalyx.yaml          # Declares dependencies (loose versions allowed)
-├── kalyx.lock          # Exact resolved versions (JSON, committed)
+├── .local/share/klx/
+│   └── kalyx.lock      # Exact resolved versions (JSON, committed)
 └── src/
 ```
 

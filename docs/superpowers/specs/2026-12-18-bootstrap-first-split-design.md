@@ -65,7 +65,7 @@ with parallel implementations.
 - One resolution per verb invocation.
 - The same suite and compilation code for unlocked and locked resolutions.
 - A present valid lock always enables strict verification.
-- Only `run lock` creates or replaces `.var/lib/klx/kalyx.lock`.
+- Only `run lock` creates or replaces `.local/share/klx/kalyx.lock`.
 - Preserve failure-atomic class output and forked whitebox suites.
 - Add the approved bounded resolver in the final PR.
 - Keep all work from the integration branch available for extraction.
@@ -99,7 +99,7 @@ and strict path without changing downstream compilation or suite inputs.
 
 ### Unlocked resolution
 
-When `.var/lib/klx/kalyx.lock` is absent:
+When `.local/share/klx/kalyx.lock` is absent:
 
 1. Read `.config/klx/pom.xml` and its exact BOM constraints.
 2. Resolve that BOM closure once through jig.

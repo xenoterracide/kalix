@@ -20,7 +20,7 @@ A build system and dependency manager for the Java ecosystem.
 
 `run build <project-root>` reads `.config/klx/pom.xml` and resolves its BOM
 closure once through `jig`. A cold cache may download artifacts. Build requires
-no dependency lock and creates no `.var/lib/klx/kalyx.lock`. A legacy root
+no dependency lock and creates no `.local/share/klx/kalyx.lock`. A legacy root
 `kalyx.lock` remains ignored.
 
 Unlocked resolution is not reproducible and does not verify artifacts against

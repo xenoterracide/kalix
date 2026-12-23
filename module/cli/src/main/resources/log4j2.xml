@@ -4,16 +4,16 @@ SPDX-FileCopyrightText: 2026 Caleb Cushing
 
 SPDX-License-Identifier: CC0-1.0
 -->
-<!-- the diagnostics knob: kalyx's seam logs are DEBUG and INFO, and the root sits at ERROR,
-  so a plain run stays silent — the one-line kalyx: boundary is the only error channel.
-  Raise the level in a copy of this file on the classpath, or point
-  -Dlog4j2.configurationFile at one, to see the engine's diagnostics -->
+<!-- the diagnostics knob: kalyx's seam logs are DEBUG and INFO, and the root sits at WARN,
+  so a plain run stays silent — recovery notices print to standard error beside the
+  one-line kalyx: boundary. Raise the level in a copy of this file on the classpath, or
+  point -Dlog4j2.configurationFile at one, to see the engine's diagnostics -->
 <Configuration status="OFF">
   <Appenders>
-    <Console name="console" />
+    <Console name="console" target="SYSTEM_ERR" />
   </Appenders>
   <Loggers>
-    <Root level="ERROR">
+    <Root level="WARN">
       <AppenderRef ref="console" />
     </Root>
   </Loggers>

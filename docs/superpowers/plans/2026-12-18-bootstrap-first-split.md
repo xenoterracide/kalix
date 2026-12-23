@@ -69,7 +69,7 @@ Use this gate in every task after focused GREEN evidence:
 - Extract/modify: `module/engine/src/main/java/com/xenoterracide/kalyx/engine/{jig,workspace,internal}/**` and `engine/lock/Bom.java`.
 - Extract/modify: `module/cli/src/main/java/**`, omitting `Lock*` and `Test*` classes.
 - Modify: root `pom.xml`, engine/CLI POMs, and both production `module-info.java` files.
-- Test: `module/cli/src/testIntegration/java/com/xenoterracide/kalyx/cli/{BuildCommandIT,CliProcess,CliProcessTest}.java`.
+- Test: `module/cli/src/testIntegration/java/com/xenoterracide/kalyx/cli/{BuildCommandTest,CliProcess,CliProcessTest}.java`.
 - Test: `module/cli/src/test/java/com/xenoterracide/kalyx/cli/MainTest.java` with lock/test cases removed.
 - Test: engine BOM, resolver, workspace, and staging tests from the integration source.
 - Docs: the split spec/plan plus PR1-owned technical specs. Do not modify use cases.
@@ -89,7 +89,7 @@ Add a temporary `ResolutionPlan` failure body only as compile scaffolding. Do no
 
 - [ ] **Step 2: Write unlocked build tests and observe RED**
 
-Add `BuildCommandIT.runBuildWithoutALockResolvesTheBomAndWritesNoLock`:
+Add `BuildCommandTest.runBuildWithoutALockResolvesTheBomAndWritesNoLock`:
 
 - no canonical or legacy lock exists before invocation;
 - real BOM and real jig resolve the sample;
@@ -103,7 +103,7 @@ Keep existing staging, wildcard, diagnostic, and `CliProcess` timeout regression
 Run:
 
 ```bash
-timeout --signal=TERM --kill-after=15s 120s ./mvnw -q -pl module/cli -am test-compile failsafe:integration-test failsafe:verify '-Dit.test=BuildCommandIT' -Dfailsafe.failIfNoSpecifiedTests=false
+timeout --signal=TERM --kill-after=15s 120s ./mvnw -q -pl module/cli -am test-compile failsafe:integration-test failsafe:verify '-Dit.test=BuildCommandTest' -Dfailsafe.failIfNoSpecifiedTests=false
 ```
 
 Expected: exit 1 at the temporary plan failure or the old missing-lock behavior. Record the log and failing assertion.
@@ -144,7 +144,7 @@ Expected: clean engine coverage >=0.90 and CLI coverage >=0.92; fresh tests/stat
 - Extract/modify: `module/cli/src/main/java/com/xenoterracide/kalyx/cli/{TestCommand,TestVerb}.java` and `RunCommand.java`.
 - Test: `module/engine/src/test/java/com/xenoterracide/kalyx/engine/{jig/ResolutionTest,suite/SuiteTest}.java`.
 - Test: `module/engine/src/testIntegration/java/com/xenoterracide/kalyx/engine/suite/**`.
-- Test: `module/cli/src/testIntegration/java/com/xenoterracide/kalyx/cli/TestCommandIT.java` and `module/cli/src/test/java/com/xenoterracide/kalyx/cli/TestVerbTest.java`.
+- Test: `module/cli/src/testIntegration/java/com/xenoterracide/kalyx/cli/TestCommandTest.java` and `module/cli/src/test/java/com/xenoterracide/kalyx/cli/TestVerbTest.java`.
 - Docs: PR2-owned suite/process technical specs. Evaluate consumer-ready impact without adding Current/PR labels.
 
 **Interfaces:**
@@ -167,9 +167,9 @@ Add `ResolutionTest` cases proving:
 
 Add `SuiteTest.defaultForUsesResolvedLeafModules` and `runRejectsANonemptyResolutionWithoutConsole`. The latter uses a real or fixture commons-only resolution and expects a missing-framework diagnostic naming `org.junit.platform.console`, not `the lock pins no artifacts`.
 
-Rewrite unlocked `TestCommandIT` cases to start without `run lock`, use unmodified JUnit/Platform 6.1.3, and assert no canonical lock appears. Include a cold-cache success case with isolated `XDG_CACHE_HOME`.
+Rewrite unlocked `TestCommandTest` cases to start without `run lock`, use unmodified JUnit/Platform 6.1.3, and assert no canonical lock appears. Include a cold-cache success case with isolated `XDG_CACHE_HOME`.
 
-Run `ResolutionTest`, `SuiteTest`, and `TestCommandIT` under 120-second bounds. Expected: compilation failure for the new resolution API or behavioral failure from lock-dependent suite construction.
+Run `ResolutionTest`, `SuiteTest`, and `TestCommandTest` under 120-second bounds. Expected: compilation failure for the new resolution API or behavioral failure from lock-dependent suite construction.
 
 - [ ] **Step 3: Implement full-closure metadata and unlocked suites**
 
@@ -223,7 +223,7 @@ Expected before wiring: Maven cannot select the lock module or the lock tests do
 
 Rerun the same command. Expected: all lock tests pass, including canonical parent creation, strict JSON, unknown-key rejection, schema values, and final newline.
 
-Run unlocked `BuildCommandIT` and `TestCommandIT` under a 120-second bound. Expected: both remain green and create no lock. Engine/CLI POMs and descriptors still have no lock dependency.
+Run unlocked `BuildCommandTest` and `TestCommandTest` under a 120-second bound. Expected: both remain green and create no lock. Engine/CLI POMs and descriptors still have no lock dependency.
 
 - [ ] **Step 3: Document the model without claiming command support**
 
@@ -244,8 +244,8 @@ Expected: lock coverage >=0.90, existing engine/CLI floors remain green, and no 
 - Extract/modify: `module/engine/src/main/java/com/xenoterracide/kalyx/engine/jig/JigCache.java` and `Resolver.java`.
 - Modify: `ResolutionPlan.java`, engine/CLI dependencies and descriptors.
 - Extract/modify: `module/cli/src/main/java/com/xenoterracide/kalyx/cli/{LockCommand,LockVerb}.java` and `RunCommand.java`.
-- Test: lock generator/verifier/digest/cache tests and `LockCommandIT`.
-- Test: locked cases in `BuildCommandIT`, `TestCommandIT`, and `MainTest`.
+- Test: lock generator/verifier/digest/cache tests and `LockCommandTest`.
+- Test: locked cases in `BuildCommandTest`, `TestCommandTest`, and `MainTest`.
 - Docs: lock generation, selection, and verification technical specs. Evaluate consumer-ready impact without adding Current/PR labels.
 
 **Interfaces:**
@@ -268,7 +268,7 @@ Add command tests proving:
 
 Add `LockVerifierTest` cases for missing and extra actual resolved paths. Move lock-absence command assertions out of `LockVerifierTest`; absence is plan behavior now.
 
-Run `LockCommandIT`, locked `BuildCommandIT`/`TestCommandIT` cases, and `LockVerifierTest` under 120-second bounds. Expected: `run lock` is usage exit 2, existing verbs ignore the lock, or new verifier classes do not compile.
+Run `LockCommandTest`, locked `BuildCommandTest`/`TestCommandTest` cases, and `LockVerifierTest` under 120-second bounds. Expected: `run lock` is usage exit 2, existing verbs ignore the lock, or new verifier classes do not compile.
 
 - [ ] **Step 2: Implement one locked plan and the lock command**
 

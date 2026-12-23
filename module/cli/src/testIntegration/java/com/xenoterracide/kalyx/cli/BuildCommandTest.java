@@ -13,7 +13,7 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-class BuildCommandIT {
+class BuildCommandTest {
 
   private static final String CANONICAL_LOCK = ".local/share/klx/kalyx.lock";
 

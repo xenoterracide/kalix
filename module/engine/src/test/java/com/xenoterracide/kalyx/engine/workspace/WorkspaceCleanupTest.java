@@ -5,6 +5,7 @@
 package com.xenoterracide.kalyx.engine.workspace;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -42,10 +43,27 @@ class WorkspaceCleanupTest {
       .satisfies(descriptor -> assertThat(descriptor.facts().module()).isEqualTo("com.example.app"));
   }
 
+  @Test
+  void readReportsThePrimaryFailureWhenCleanupAlsoFails() throws Exception {
+    var root = this.writeBrokenModule("com.example.app");
+    var failure = new UncheckedIOException("cleanup failed", new IOException("walk failed"));
+
+    assertThatThrownBy(() -> new Workspace(root, new UncheckedCleanupFailure(failure)).read(List.of(), "read"))
+      .isInstanceOf(IllegalStateException.class)
+      .hasMessageContaining("descriptor compile failed");
+  }
+
   private Path writeModule(String module) throws IOException {
     var source = this.tempDir.resolve("src").resolve(module).resolve("main/java");
     Files.createDirectories(source);
     Files.writeString(source.resolve("module-info.java"), "module " + module + " {\n}\n");
+    return this.tempDir;
+  }
+
+  private Path writeBrokenModule(String module) throws IOException {
+    var source = this.tempDir.resolve("src").resolve(module).resolve("main/java");
+    Files.createDirectories(source);
+    Files.writeString(source.resolve("module-info.java"), "module " + module + " {\n  requires 1abc;\n}\n");
     return this.tempDir;
   }
 

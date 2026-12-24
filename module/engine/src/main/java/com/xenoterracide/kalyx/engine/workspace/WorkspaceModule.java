@@ -10,16 +10,16 @@ import java.util.Objects;
 /**
  * One workspace module's source directory and descriptor facts.
  *
- * @param dir the module's directory name under {@code src}
- * @param sourceRoot the module's {@code main/java} directory
+ * @param dir the subproject's root-relative directory path
+ * @param sourceRoot the subproject's {@code src/main/java} directory
  * @param facts the module's descriptor facts
  */
 public record WorkspaceModule(String dir, Path sourceRoot, ModuleFacts facts) {
   /**
    * Validates the components.
    *
-   * @param dir the module's directory name under {@code src}
-   * @param sourceRoot the module's {@code main/java} directory
+   * @param dir the subproject's root-relative directory path
+   * @param sourceRoot the subproject's {@code src/main/java} directory
    * @param facts the module's descriptor facts
    */
   public WorkspaceModule {

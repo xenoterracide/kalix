@@ -7,7 +7,6 @@ package com.xenoterracide.kalyx.engine.workspace;
 import com.xenoterracide.kalyx.engine.internal.FileTools;
 import com.xenoterracide.kalyx.engine.internal.StagedCompileOutput;
 import com.xenoterracide.kalyx.engine.jig.Resolution;
-import com.xenoterracide.tools.java.util.ObjectTools;
 import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -41,9 +40,7 @@ public final class Workspace {
     "//[^\n]*|(?s)/\\*.*?\\*/|\"\"\"(?s:(?:[^\\\\]|\\\\.)*?)\"\"\"|\"(?:[^\"\\\\\n]|\\\\.)*\""
   );
 
-  private static final String SRC_DIR = "src";
-
-  private static final String MAIN_SOURCES = "main/java";
+  private static final String MODULE_SOURCES = "src/main/java";
 
   private static final String MODULE_INFO = "module-info.java";
 
@@ -63,19 +60,34 @@ public final class Workspace {
 
   private final Path root;
 
+  private final Subprojects subprojects;
+
   private final CleanupOperations cleanupOperations;
 
   /**
-   * Binds the workspace to its normalized absolute project root.
+   * Binds the workspace to its normalized absolute project root, discovering subprojects by
+   * convention.
    *
-   * @param projectRoot the project root holding {@code src/<module>/main/java}
+   * @param projectRoot the project root holding conventional {@code <dir>/src/main/java}
+   *         subprojects, flat at the root or one container level deep
    */
   public Workspace(Path projectRoot) {
-    this(projectRoot, FileTools::deleteRecursively);
+    this(projectRoot, List.of(), FileTools::deleteRecursively);
   }
 
-  Workspace(Path projectRoot, CleanupOperations cleanupOperations) {
+  /**
+   * Binds the workspace to declared subprojects.
+   *
+   * @param projectRoot the project root
+   * @param subprojects root-relative subproject directories; an empty list discovers by convention
+   */
+  public Workspace(Path projectRoot, List<String> subprojects) {
+    this(projectRoot, subprojects, FileTools::deleteRecursively);
+  }
+
+  Workspace(Path projectRoot, List<String> subprojects, CleanupOperations cleanupOperations) {
     this.root = Objects.requireNonNull(projectRoot, "projectRoot").toAbsolutePath().normalize();
+    this.subprojects = new Subprojects(this.root, Objects.requireNonNull(subprojects, "subprojects"));
     this.cleanupOperations = cleanupOperations;
   }
 
@@ -125,31 +137,17 @@ public final class Workspace {
   }
 
   /**
-   * Lists the workspace's module directory names without compiling their descriptors.
+   * Lists the workspace's subprojects without compiling their descriptors.
    *
    * @param context the operation named when no workspace modules exist
-   * @return the sorted module directory names under {@code src}
-   * @throws IOException when {@code src} cannot be walked
-   * @throws IllegalStateException when the workspace declares no modules
+   * @return the sorted root-relative subproject paths
+   * @throws IOException when the project root cannot be walked
+   * @throws IllegalStateException when the workspace holds no modules, or a declared subproject
+   *         lacks sources
    */
   public List<String> scanDirs(String context) throws IOException {
     Objects.requireNonNull(context, "context");
-    var src = this.root.resolve(SRC_DIR);
-    if (!Files.isDirectory(src)) {
-      throw new IllegalStateException("no src directory at " + src + ": no workspace modules to " + context);
-    }
-    List<Path> moduleDirs;
-    try (var dirs = Files.list(src)) {
-      moduleDirs = dirs
-        .filter(Files::isDirectory)
-        .filter(dir -> Files.isRegularFile(dir.resolve(MAIN_SOURCES).resolve(MODULE_INFO)))
-        .sorted()
-        .toList();
-    }
-    if (moduleDirs.isEmpty()) {
-      throw new IllegalStateException("no module-info.java under " + src.resolve("*/main/java"));
-    }
-    return moduleDirs.stream().map(Workspace::nameOf).toList();
+    return this.subprojects.dirs(context).stream().map(this::keyOf).toList();
   }
 
   /**
@@ -179,13 +177,12 @@ public final class Workspace {
     try {
       var externalArgs = resolution.externalArgs();
       var sourcesByDir = new HashMap<String, List<Path>>();
-      for (var dir : this.scanDirs("build")) {
-        var sourceRoot = this.root.resolve(SRC_DIR).resolve(dir).resolve(MAIN_SOURCES);
-        sourcesByDir.put(dir, readSources(sourceRoot));
+      for (var dir : this.subprojects.dirs("build")) {
+        sourcesByDir.put(this.keyOf(dir), readSources(dir.resolve(MODULE_SOURCES)));
       }
       var compiled = new ArrayList<Path>();
       for (var module : compileOrder(this.read(List.of(), "build"))) {
-        var sources = Objects.requireNonNull(sourcesByDir.get(module.dir()), "no sources for src/" + module.dir());
+        var sources = Objects.requireNonNull(sourcesByDir.get(module.dir()), "no sources for " + module.dir());
         this.compileModule(externalArgs, module, sources, compiled, resolution);
         compiled.add(this.classesDir(module.dir()));
       }
@@ -205,27 +202,16 @@ public final class Workspace {
   }
 
   private List<WorkspaceModule> findAndScan(String context) throws IOException {
-    var src = this.root.resolve(SRC_DIR);
-    if (!Files.isDirectory(src)) {
-      throw new IllegalStateException("no src directory at " + src + ": no workspace modules to " + context);
-    }
-    List<Path> dirs;
-    try (var modules = Files.list(src)) {
-      dirs = modules.toList();
-    }
     var scanned = new ArrayList<WorkspaceModule>();
     var seen = new LinkedHashSet<String>();
-    for (var dir : dirs) {
+    for (var dir : this.subprojects.dirs(context)) {
       scanDescriptor(dir, scanned, seen);
-    }
-    if (scanned.isEmpty()) {
-      throw new IllegalStateException("no module-info.java under " + src.resolve("*/main/java"));
     }
     return scanned.stream().sorted(Comparator.comparing(WorkspaceModule::dir)).toList();
   }
 
-  private static void scanDescriptor(Path dir, List<WorkspaceModule> scanned, Set<String> seen) throws IOException {
-    var sourceRoot = dir.resolve(MAIN_SOURCES);
+  private void scanDescriptor(Path dir, List<WorkspaceModule> scanned, Set<String> seen) throws IOException {
+    var sourceRoot = dir.resolve(MODULE_SOURCES);
     var descriptor = sourceRoot.resolve(MODULE_INFO);
     if (!Files.isRegularFile(descriptor)) {
       return;
@@ -235,12 +221,11 @@ public final class Workspace {
     if (!seen.add(facts.module())) {
       throw new IllegalStateException("two source directories declare module " + facts.module());
     }
-    scanned.add(new WorkspaceModule(nameOf(dir), sourceRoot, facts));
+    scanned.add(new WorkspaceModule(this.keyOf(dir), sourceRoot, facts));
   }
 
-  private static String nameOf(Path dir) {
-    var name = dir.getFileName();
-    return ObjectTools.illegalStateNull(name, "no name on " + dir + ": not a workspace module").toString();
+  private String keyOf(Path dir) {
+    return this.root.relativize(dir).toString();
   }
 
   private static List<WorkspaceModule> workspaceFacts(List<WorkspaceModule> scanned, List<ModuleFacts> facts) {
@@ -339,6 +324,8 @@ public final class Workspace {
 
     private static final Logger LOG = LogManager.getLogger(DescriptorCompiler.class);
 
+    private static final String STUB_SOURCES = "src";
+
     private DescriptorCompiler() {}
 
     private static ModuleFacts scan(Path source) throws IOException {
@@ -395,7 +382,7 @@ public final class Workspace {
         return List.of();
       }
       LOG.debug("stubbing the unobservable requires {}", missing);
-      var sourceRoot = stubsRoot.resolve(SRC_DIR);
+      var sourceRoot = stubsRoot.resolve(STUB_SOURCES);
       var sources = new ArrayList<Path>(missing.size());
       for (var module : missing) {
         var moduleRoot = sourceRoot.resolve(module);

@@ -20,7 +20,7 @@ import org.apache.maven.model.Dependency;
 import org.apache.maven.model.io.xpp3.MavenXpp3Reader;
 import org.codehaus.plexus.util.xml.pull.XmlPullParserException;
 
-/** A pom.xml's {@code dependencyManagement} constraints. */
+/** A pom.xml's {@code dependencyManagement} constraints and declared subprojects. */
 public final class Bom {
 
   private static final String GAV_SEPARATOR = ":";
@@ -29,31 +29,37 @@ public final class Bom {
 
   private final List<BomConstraint> constraints;
 
-  private Bom(List<BomConstraint> constraints) {
+  private final List<String> modules;
+
+  private Bom(List<BomConstraint> constraints, List<String> modules) {
     this.constraints = List.copyOf(constraints);
+    this.modules = List.copyOf(modules);
   }
 
   /**
-   * Reads every managed entry of the pom.xml as a constraint.
+   * Reads every managed entry of the pom.xml as a constraint, and its declared subprojects.
    *
    * @param pomXml the BOM pom.xml to read
-   * @return the BOM, empty when the file has no {@code dependencyManagement} section
+   * @return the BOM: empty constraints when the file has no {@code dependencyManagement} section,
+   *         empty modules when it declares no {@code <modules>}
    * @throws IllegalArgumentException if the file is missing or malformed, or a managed entry
    *         has no {@code <version>} or has a non-literal version
    */
   public static Bom read(Path pomXml) {
     Objects.requireNonNull(pomXml, "pomXml");
     try (Reader reader = Files.newBufferedReader(pomXml, StandardCharsets.UTF_8)) {
-      var management = new MavenXpp3Reader().read(reader).getDependencyManagement();
+      var model = new MavenXpp3Reader().read(reader);
+      var management = model.getDependencyManagement();
       if (management == null) {
-        return new Bom(List.of());
+        return new Bom(List.of(), model.getModules());
       }
       return new Bom(
         management
           .getDependencies()
           .stream()
           .map(dep -> constraint(dep, pomXml))
-          .toList()
+          .toList(),
+        model.getModules()
       );
     } catch (IOException | XmlPullParserException e) {
       throw new IllegalArgumentException("could not read BOM: " + pomXml, e);
@@ -84,6 +90,16 @@ public final class Bom {
    */
   public List<BomConstraint> constraints() {
     return this.constraints;
+  }
+
+  /**
+   * Returns the pom's declared subprojects.
+   *
+   * @return the {@code <modules>} entries, root-relative directories, empty when the pom declares
+   *         none
+   */
+  public List<String> modules() {
+    return this.modules;
   }
 
   /**

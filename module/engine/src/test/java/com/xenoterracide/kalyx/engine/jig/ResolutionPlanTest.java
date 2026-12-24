@@ -76,6 +76,41 @@ class ResolutionPlanTest {
   }
 
   @Test
+  void planKeepsTheBomBesideItsResolution() throws Exception {
+    writeBom();
+    var jar = this.tempDir.resolve("commons-lang3-3.18.0.jar");
+    var argfile = new AtomicReference<Path>();
+    var tool = new ToolProvider() {
+      @Override
+      public String name() {
+        return "plan-holder";
+      }
+
+      @Override
+      public int run(PrintWriter out, PrintWriter err, String... args) {
+        var arguments = List.of(args);
+        if (arguments.contains("--lookup-module")) {
+          out.println("org.apache.commons.lang3");
+          return 0;
+        }
+        argfile.set(writeArgfile(arguments, jar));
+        return 0;
+      }
+    };
+
+    try (var plan = new ResolutionPlan(new JigTool(tool)).plan(this.tempDir)) {
+      assertThat(plan.bom().constraints()).containsExactly(
+        new BomConstraint("org.apache.commons", "commons-lang3", "3.18.0")
+      );
+      assertThat(plan.bom().modules()).isEmpty();
+      assertThat(plan.resolution().modulePath()).containsExactly(jar);
+      assertThat(argfile.get()).exists();
+    }
+
+    assertThat(argfile.get()).doesNotExist();
+  }
+
+  @Test
   void resolveRejectsABomEntryThatJigCannotMap() throws Exception {
     writeBom();
     var tool = new ToolProvider() {

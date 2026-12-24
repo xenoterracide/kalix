@@ -103,7 +103,7 @@ class WorkspaceTest {
   @Test
   void readIgnoresDeclarationsInsideStringLiterals() throws Exception {
     var root = this.tempDir;
-    var source = root.resolve("src/com.example.app/main/java");
+    var source = root.resolve("com.example.app/src/main/java");
     Files.createDirectories(source);
     Files.writeString(
       source.resolve("module-info.java"),
@@ -128,7 +128,7 @@ class WorkspaceTest {
   void readWorkspaceAssociatesTheDeclaredModuleNotTheDirName() throws Exception {
     var root = this.tempDir;
     writeModuleTo(root, "com.example.app", "java.logging");
-    var renamed = root.resolve("src/renamed/main/java");
+    var renamed = root.resolve("renamed/src/main/java");
     Files.createDirectories(renamed);
     Files.writeString(
       renamed.resolve("module-info.java"),
@@ -151,7 +151,7 @@ class WorkspaceTest {
   void readWorkspaceFailsWhenTwoDirectoriesDeclareTheSameModule() throws Exception {
     var root = this.tempDir;
     writeModuleTo(root, "com.example.app", "java.logging");
-    var twin = root.resolve("src/com.example.twin/main/java");
+    var twin = root.resolve("com.example.twin/src/main/java");
     Files.createDirectories(twin);
     Files.writeString(twin.resolve("module-info.java"), "module com.example.app {\n}\n");
 
@@ -173,7 +173,8 @@ class WorkspaceTest {
   void readFailsWhenNoDescriptorsExist() {
     assertThatThrownBy(() -> readFacts(this.tempDir, List.of()))
       .isInstanceOf(IllegalStateException.class)
-      .hasMessageContaining(this.tempDir.resolve("src").toString());
+      .hasMessageContaining("no module-info.java under")
+      .hasMessageContaining(": no workspace modules to read");
   }
 
   @Test
@@ -186,18 +187,19 @@ class WorkspaceTest {
   }
 
   @Test
-  void readFailsWhenSrcHoldsNoDescriptors() throws Exception {
+  void readFailsWhenTheWorkspaceHoldsNoDescriptors() throws Exception {
     var root = this.tempDir.resolve("no-modules");
-    Files.createDirectories(root.resolve("src/com.example.app/main/java"));
+    Files.createDirectories(root.resolve("com.example.app/src/main/java"));
 
     assertThatThrownBy(() -> readFacts(root, List.of()))
       .isInstanceOf(IllegalStateException.class)
-      .hasMessageContaining("module-info.java");
+      .hasMessageContaining("no module-info.java under")
+      .hasMessageContaining(": no workspace modules to read");
   }
 
   @Test
   void readFailsWhenADeclarationIsMissingFromTheSource() throws Exception {
-    var source = this.tempDir.resolve("src/com.example.app/main/java");
+    var source = this.tempDir.resolve("com.example.app/src/main/java");
     Files.createDirectories(source);
     Files.writeString(source.resolve("module-info.java"), "// no declaration\n");
 
@@ -212,10 +214,10 @@ class WorkspaceTest {
     writeModuleTo(root, "com.example.dep", "com.example.provider");
     writeModuleTo(root, "com.example.provider");
     Files.writeString(
-      root.resolve("src/com.example.provider/main/java/module-info.java"),
+      root.resolve("com.example.provider/src/main/java/module-info.java"),
       "module com.example.provider {\n  exports com.example.provider;\n}\n"
     );
-    var provider = root.resolve("src/com.example.provider/main/java/com/example/provider");
+    var provider = root.resolve("com.example.provider/src/main/java/com/example/provider");
     Files.createDirectories(provider);
     Files.writeString(
       provider.resolve("Text.java"),
@@ -231,7 +233,7 @@ class WorkspaceTest {
       }
       """
     );
-    var dependent = root.resolve("src/com.example.dep/main/java/com/example/dep");
+    var dependent = root.resolve("com.example.dep/src/main/java/com/example/dep");
     Files.createDirectories(dependent);
     Files.writeString(
       dependent.resolve("Greeter.java"),
@@ -261,7 +263,7 @@ class WorkspaceTest {
   void compileAllRemovesClassesOfDeletedSources() throws Exception {
     var root = this.tempDir;
     writeModuleTo(root, "com.example.app");
-    var source = root.resolve("src/com.example.app/main/java/com/example/app");
+    var source = root.resolve("com.example.app/src/main/java/com/example/app");
     Files.createDirectories(source);
     var survivor = source.resolve("Survivor.java");
     var deleted = source.resolve("Deleted.java");
@@ -302,7 +304,7 @@ class WorkspaceTest {
   void compileAllKeepsLastGoodClassesWhenCompilationFails() throws IOException {
     var root = this.tempDir;
     writeModuleTo(root, "com.example.app");
-    var source = root.resolve("src/com.example.app/main/java/com/example/app");
+    var source = root.resolve("com.example.app/src/main/java/com/example/app");
     Files.createDirectories(source);
     var changedSource = source.resolve("Changed.java");
     Files.writeString(
@@ -372,48 +374,113 @@ class WorkspaceTest {
   }
 
   @Test
-  void scanDirsSortsModulesAndFiltersOtherEntries() throws Exception {
+  void scanDirsSortsSubprojectsAndFiltersOtherEntries() throws Exception {
     var root = this.tempDir;
     writeModuleTo(root, "z");
     writeModuleTo(root, "a");
-    Files.createDirectories(root.resolve("src/empty"));
-    Files.writeString(root.resolve("src/plain"), "not a module\n");
+    Files.createDirectories(root.resolve("empty"));
+    Files.writeString(root.resolve("plain"), "not a module\n");
 
     assertThat(new Workspace(root).scanDirs("test")).containsExactly("a", "z");
   }
 
   @Test
-  void scanDirsFailsNamingTestWhenSrcIsMissing() {
-    var src = this.tempDir.resolve("src");
-
+  void scanDirsFailsNamingTheContextWhenNoSubprojectsExist() {
     assertThatThrownBy(() -> new Workspace(this.tempDir).scanDirs("test"))
       .isInstanceOf(IllegalStateException.class)
-      .hasMessage("no src directory at " + src + ": no workspace modules to test");
+      .hasMessageContaining("no module-info.java under")
+      .hasMessageContaining(": no workspace modules to test");
   }
 
   @Test
-  void scanDirsFailsWhenSrcHoldsNoDescriptors() throws Exception {
-    Files.createDirectories(this.tempDir.resolve("src/empty"));
+  void scanDirsSkipsDirectoriesWithoutDescriptors() throws Exception {
+    Files.createDirectories(this.tempDir.resolve("empty"));
 
     assertThatThrownBy(() -> new Workspace(this.tempDir).scanDirs("test"))
       .isInstanceOf(IllegalStateException.class)
-      .hasMessage("no module-info.java under " + this.tempDir.resolve("src/*/main/java"));
+      .hasMessageContaining("no module-info.java under")
+      .hasMessageContaining(": no workspace modules to test");
   }
 
   @Test
-  void compileAllFailsNamingBuildWhenSrcIsMissing() {
-    var src = this.tempDir.resolve("src");
-
+  void compileAllFailsNamingTheContextWhenNoSubprojectsExist() {
     assertThatThrownBy(() -> new Workspace(this.tempDir).compileAll(Resolution.empty()))
       .isInstanceOf(IllegalStateException.class)
-      .hasMessage("no src directory at " + src + ": no workspace modules to build");
+      .hasMessageContaining("no module-info.java under")
+      .hasMessageContaining(": no workspace modules to build");
+  }
+
+  @Test
+  void readDiscoversSubprojectsInsideAContainerDirectory() throws Exception {
+    var root = this.tempDir;
+    writeModuleTo(root.resolve("modules"), "com.example.nested", "java.logging");
+
+    var facts = readFacts(root, List.of());
+
+    assertThat(facts)
+      .singleElement()
+      .satisfies(module -> assertThat(module.module()).isEqualTo("com.example.nested"));
+  }
+
+  @Test
+  void readKeysNestedSubprojectsByTheirRootRelativePath() throws Exception {
+    var root = this.tempDir;
+    writeModuleTo(root.resolve("modules"), "com.example.nested", "java.logging");
+
+    var descriptors = new Workspace(root).read(List.of(), "read");
+
+    assertThat(descriptors)
+      .singleElement()
+      .satisfies(descriptor -> {
+        assertThat(descriptor.dir()).isEqualTo("modules/com.example.nested");
+        assertThat(descriptor.sourceRoot()).isEqualTo(root.resolve("modules/com.example.nested/src/main/java"));
+      });
+  }
+
+  @Test
+  void readTreatsADirectoryWithItsOwnSourcesAsASubprojectNotAContainer() throws Exception {
+    var root = this.tempDir;
+    writeModuleTo(root, "both", "java.logging");
+    writeModuleTo(root.resolve("both"), "com.example.child", "java.logging");
+
+    var descriptors = new Workspace(root).read(List.of(), "read");
+
+    assertThat(descriptors).extracting(WorkspaceModule::dir).containsExactly("both");
+  }
+
+  @Test
+  void compileAllWritesNestedOutputUnderTheRelativePath() throws Exception {
+    var root = this.tempDir;
+    writeModuleTo(root.resolve("modules"), "com.example.nested");
+
+    new Workspace(root).compileAll(Resolution.empty());
+
+    assertThat(root.resolve("out/modules/com.example.nested/classes/module-info.class")).isRegularFile();
+  }
+
+  @Test
+  void readUsesTheDeclaredSubprojectsOnly() throws Exception {
+    var root = this.tempDir;
+    writeModuleTo(root, "com.example.app", "java.logging");
+    writeModuleTo(root, "com.example.util", "com.example.app");
+
+    var descriptors = new Workspace(root, List.of("com.example.app")).read(List.of(), "read");
+
+    assertThat(descriptors).extracting(WorkspaceModule::dir).containsExactly("com.example.app");
+  }
+
+  @Test
+  void readFailsWhenADeclaredSubprojectHasNoSources() {
+    assertThatThrownBy(() -> new Workspace(this.tempDir, List.of("modules/absent")).read(List.of(), "read"))
+      .isInstanceOf(IllegalStateException.class)
+      .hasMessage("declared subproject modules/absent has no module-info.java under src/main/java");
   }
 
   @Test
   void pathsUseTheNormalizedProjectRoot() {
     var root = this.tempDir.resolve("project");
     var workspace = new Workspace(this.tempDir.resolve("project/../project"));
-    var sourceRoot = Path.of("src/m/main/java");
+    var sourceRoot = Path.of("m/src/main/java");
     var module = new WorkspaceModule("m", sourceRoot, new ModuleFacts("m", List.of()));
 
     assertThat(workspace.root()).isEqualTo(root);
@@ -459,7 +526,7 @@ class WorkspaceTest {
   }
 
   private static Path writeModuleTo(Path root, String module, String... requires) throws IOException {
-    var source = root.resolve("src").resolve(module).resolve("main/java");
+    var source = root.resolve(module).resolve("src/main/java");
     Files.createDirectories(source);
     var directives = new StringBuilder();
     for (var required : requires) {

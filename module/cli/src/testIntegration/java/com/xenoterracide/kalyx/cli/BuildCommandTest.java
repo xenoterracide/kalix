@@ -76,6 +76,28 @@ class BuildCommandTest {
     assertThat(root.resolve(CANONICAL_LOCK)).doesNotExist();
   }
 
+  @Test
+  void buildDiscoversSubprojectsInsideAContainerDirectory() throws IOException {
+    var root = SampleProjects.writeNestedTo(this.tempDir.resolve("nested"));
+
+    var exit = Main.execute("build", root.toString());
+
+    assertThat(exit).isEqualTo(ExitCode.OK.value());
+    assertThat(root.resolve("out/modules/com.example.nested/classes/module-info.class")).isRegularFile();
+    assertThat(root.resolve(CANONICAL_LOCK)).doesNotExist();
+  }
+
+  @Test
+  void buildCompilesTheSubprojectsThePomDeclares() throws IOException {
+    var root = SampleProjects.writeNestedTo(this.tempDir.resolve("declared"), SampleProjects.DECLARED_POM);
+
+    var exit = Main.execute("build", root.toString());
+
+    assertThat(exit).isEqualTo(ExitCode.OK.value());
+    assertThat(root.resolve("out/modules/com.example.nested/classes/module-info.class")).isRegularFile();
+    assertThat(root.resolve(CANONICAL_LOCK)).doesNotExist();
+  }
+
   private static void assertSampleClasses(Path root) {
     var classes = root.resolve("out/com.example.app/classes");
     assertThat(classes.resolve("com/example/app/Greeter.class")).isRegularFile();

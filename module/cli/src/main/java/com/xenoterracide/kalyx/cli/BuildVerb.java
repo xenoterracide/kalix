@@ -38,16 +38,18 @@ final class BuildVerb {
   }
 
   /**
-   * Builds the project: jig resolves the BOM at {@code <root>/.config/klx/pom.xml}, and each
-   * module's sources compile by direct listing into {@code <root>/out/<module>/classes}.
+   * Builds the project: jig resolves the BOM at {@code <root>/.config/klx/pom.xml}, and the
+   * workspace compiles the BOM's declared subprojects — or, when the pom declares none, the ones
+   * the conventional layout discovers — each by direct listing into
+   * {@code <root>/out/<subproject>/classes}.
    *
    * @throws IllegalStateException when the project cannot be built
    * @throws java.io.UncheckedIOException when the workspace cannot be walked
    */
   void execute() {
     this.log.info("building {}", this.root);
-    try (var resolution = new ResolutionPlan(this.jig).resolve(this.root)) {
-      new Workspace(this.root).compileAll(resolution);
+    try (var plan = new ResolutionPlan(this.jig).plan(this.root)) {
+      new Workspace(this.root, plan.bom().modules()).compileAll(plan.resolution());
     }
   }
 }

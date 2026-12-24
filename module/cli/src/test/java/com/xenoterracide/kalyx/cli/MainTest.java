@@ -89,7 +89,7 @@ class MainTest {
   @Test
   void runReturnsErrorWhenBuildFindsNoModules() throws IOException {
     var root = this.tempDir.resolve("no-modules");
-    Files.createDirectories(root.resolve("src/empty-dir"));
+    Files.createDirectories(root.resolve("empty-dir"));
     writeEmptyBom(root);
 
     assertThat(Main.execute("build", root.toString())).isEqualTo(1);
@@ -98,7 +98,7 @@ class MainTest {
   @Test
   void runReturnsErrorWhenTheWorkspaceCompileFails() throws IOException {
     var root = this.tempDir.resolve("broken");
-    var source = root.resolve("src/com.example.broken/main/java");
+    var source = root.resolve("com.example.broken/src/main/java");
     Files.createDirectories(source.resolve("com/example/broken"));
     Files.writeString(source.resolve("module-info.java"), "module com.example.broken {}\n");
     Files.writeString(
@@ -124,20 +124,19 @@ class MainTest {
   @Test
   void runReturnsErrorWhenTheWorkspaceCannotBeListed() throws IOException {
     var root = this.tempDir.resolve("sealed-workspace");
-    Files.createDirectories(root.resolve("src"));
+    var container = Files.createDirectories(root.resolve("modules"));
     writeEmptyBom(root);
-    var src = root.resolve("src");
-    var permissions = Files.getPosixFilePermissions(src);
+    var permissions = Files.getPosixFilePermissions(container);
     var err = new ByteArrayOutputStream();
     var original = System.err;
     int exit;
     try {
-      Files.setPosixFilePermissions(src, PosixFilePermissions.fromString("---------"));
+      Files.setPosixFilePermissions(container, PosixFilePermissions.fromString("---------"));
       System.setErr(new PrintStream(err, true, StandardCharsets.UTF_8));
       exit = Main.execute("build", root.toString());
     } finally {
       System.setErr(original);
-      Files.setPosixFilePermissions(src, permissions);
+      Files.setPosixFilePermissions(container, permissions);
     }
 
     assertThat(exit).isEqualTo(1);
@@ -197,7 +196,7 @@ class MainTest {
   }
 
   private static void writeModule(Path root, String module, List<String> requires) throws IOException {
-    var source = root.resolve("src").resolve(module).resolve("main/java");
+    var source = root.resolve(module).resolve("src/main/java");
     Files.createDirectories(source);
     var directives = new StringBuilder();
     for (var required : requires) {
@@ -208,9 +207,9 @@ class MainTest {
 
   private static void writeJdkOnlyProject(Path root) throws IOException {
     writeEmptyBom(root);
-    Files.createDirectories(root.resolve("src/com.example.app/main/java"));
+    Files.createDirectories(root.resolve("com.example.app/src/main/java"));
     Files.writeString(
-      root.resolve("src/com.example.app/main/java/module-info.java"),
+      root.resolve("com.example.app/src/main/java/module-info.java"),
       """
       module com.example.app {
         requires java.logging;

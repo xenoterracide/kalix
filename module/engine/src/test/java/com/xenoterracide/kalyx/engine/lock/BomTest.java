@@ -30,6 +30,20 @@ class BomTest {
   }
 
   @Test
+  void readReturnsTheDeclaredSubprojects() throws Exception {
+    var pom = Path.of(BomTest.class.getResource("/bom/pom.xml").toURI());
+
+    assertThat(Bom.read(pom).modules()).containsExactly("api", "service", "util");
+  }
+
+  @Test
+  void readReturnsNoSubprojectsWhenThePomDeclaresNone() throws Exception {
+    var pom = writeManagedVersion("3.17.0");
+
+    assertThat(Bom.read(pom).modules()).isEmpty();
+  }
+
+  @Test
   void readReturnsEmptyWhenPomHasNoDependencyManagement() throws Exception {
     var pom = this.tempDir.resolve("pom.xml");
     Files.writeString(

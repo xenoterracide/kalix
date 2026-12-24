@@ -27,14 +27,49 @@ public final class ResolutionPlan {
   }
 
   /**
+   * Resolves the BOM closure without reading or writing a lock, keeping the BOM beside it.
+   *
+   * @param projectRoot the project root holding {@code .config/klx/pom.xml}
+   * @return the open plan
+   */
+  public Plan plan(Path projectRoot) {
+    Objects.requireNonNull(projectRoot, "projectRoot");
+    var bom = Bom.read(projectRoot.resolve(BOM_POM));
+    return new Plan(bom, new Resolver(this.jig).resolve(bom.pins(this.jig)));
+  }
+
+  /**
    * Resolves the BOM closure without reading or writing a lock.
    *
    * @param projectRoot the project root holding {@code .config/klx/pom.xml}
    * @return the open resolution
    */
   public Resolution resolve(Path projectRoot) {
-    Objects.requireNonNull(projectRoot, "projectRoot");
-    var pins = Bom.read(projectRoot.resolve(BOM_POM)).pins(this.jig);
-    return new Resolver(this.jig).resolve(pins);
+    return this.plan(projectRoot).resolution();
+  }
+
+  /**
+   * A verb's resolved plan: the BOM beside the resolution it selected.
+   *
+   * @param bom the project's BOM
+   * @param resolution the open resolution of the BOM's closure
+   */
+  public record Plan(Bom bom, Resolution resolution) implements AutoCloseable {
+    /**
+     * Validates the components.
+     *
+     * @param bom the project's BOM
+     * @param resolution the open resolution of the BOM's closure
+     */
+    public Plan {
+      Objects.requireNonNull(bom, "bom");
+      Objects.requireNonNull(resolution, "resolution");
+    }
+
+    /** Closes the resolution. */
+    @Override
+    public void close() {
+      this.resolution.close();
+    }
   }
 }

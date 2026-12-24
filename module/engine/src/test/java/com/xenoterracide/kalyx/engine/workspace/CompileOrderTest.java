@@ -79,6 +79,6 @@ class CompileOrderTest {
   }
 
   private static WorkspaceModule module(String dir, String module, String... requires) {
-    return new WorkspaceModule(dir, Path.of("src", dir, "main/java"), new ModuleFacts(module, List.of(requires)));
+    return new WorkspaceModule(dir, Path.of(dir, "src/main/java"), new ModuleFacts(module, List.of(requires)));
   }
 }

@@ -24,7 +24,8 @@ class WorkspaceCleanupTest {
   void readSurvivesDescriptorCleanupFailure() throws Exception {
     var root = this.writeModule("com.example.app");
 
-    var modules = new Workspace(root, new CleanupFailure(new IOException("cleanup failed"))).read(List.of(), "read");
+    var cleanup = new CleanupFailure(new IOException("cleanup failed"));
+    var modules = new Workspace(root, List.of(), cleanup).read(List.of(), "read");
 
     assertThat(modules)
       .singleElement()
@@ -36,7 +37,7 @@ class WorkspaceCleanupTest {
     var root = this.writeModule("com.example.app");
     var failure = new UncheckedIOException("cleanup failed", new IOException("walk failed"));
 
-    var modules = new Workspace(root, new UncheckedCleanupFailure(failure)).read(List.of(), "read");
+    var modules = new Workspace(root, List.of(), new UncheckedCleanupFailure(failure)).read(List.of(), "read");
 
     assertThat(modules)
       .singleElement()
@@ -48,20 +49,21 @@ class WorkspaceCleanupTest {
     var root = this.writeBrokenModule("com.example.app");
     var failure = new UncheckedIOException("cleanup failed", new IOException("walk failed"));
 
-    assertThatThrownBy(() -> new Workspace(root, new UncheckedCleanupFailure(failure)).read(List.of(), "read"))
+    var workspace = new Workspace(root, List.of(), new UncheckedCleanupFailure(failure));
+    assertThatThrownBy(() -> workspace.read(List.of(), "read"))
       .isInstanceOf(IllegalStateException.class)
       .hasMessageContaining("descriptor compile failed");
   }
 
   private Path writeModule(String module) throws IOException {
-    var source = this.tempDir.resolve("src").resolve(module).resolve("main/java");
+    var source = this.tempDir.resolve(module).resolve("src/main/java");
     Files.createDirectories(source);
     Files.writeString(source.resolve("module-info.java"), "module " + module + " {\n}\n");
     return this.tempDir;
   }
 
   private Path writeBrokenModule(String module) throws IOException {
-    var source = this.tempDir.resolve("src").resolve(module).resolve("main/java");
+    var source = this.tempDir.resolve(module).resolve("src/main/java");
     Files.createDirectories(source);
     Files.writeString(source.resolve("module-info.java"), "module " + module + " {\n  requires 1abc;\n}\n");
     return this.tempDir;

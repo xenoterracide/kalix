@@ -43,3 +43,28 @@ jobs:
         env:
           GH_USERNAME: ${{ github.actor }}
           GH_TOKEN: ${{ github.token }}
+
+  direct-run:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - *java
+      - run: >-
+          ./mvnw package --batch-mode --fail-at-end -DskipTests dependency:build-classpath
+          -Dmdep.outputFile=target/classpath.txt --projects module/cli --also-make
+        env:
+          GH_USERNAME: ${{ github.actor }}
+          GH_TOKEN: ${{ github.token }}
+      - name: execute the run binary directly
+        run: |
+          path="$(ls module/cli/target/kalyx-cli-*.jar):$(cat module/cli/target/classpath.txt)"
+          main="com.xenoterracide.kalyx.cli/com.xenoterracide.kalyx.cli.Main"
+          version="$(java --module-path "$path" --module "$main" --version)"
+          echo "$version"
+          grep -Eq '[0-9]+\.[0-9]+\.[0-9]+' <<<"$version"
+          java --module-path "$path" --module "$main" --help 2>&1 | grep -q 'Usage:'

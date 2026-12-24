@@ -110,15 +110,15 @@ public final class RelocationSeed {
   }
 
   private static String repositoryMarker(Path pom) {
-    return (
+    var marker =
       "#NOTE: This is a Maven Resolver internal implementation file, " +
       "its format can be changed without prior notice.\n" +
       "#" +
       new Date() +
       "\n" +
       pom.getFileName() +
-      ">jig-location=\n"
-    );
+      ">jig-location=\n";
+    return marker;
   }
 
   private Path record(String name, String version) {

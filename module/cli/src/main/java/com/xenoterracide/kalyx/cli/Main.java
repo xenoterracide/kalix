@@ -18,10 +18,11 @@ public final class Main {
   private Main() {}
 
   /**
-   * Parses and runs the verb named by the arguments: everything a verb prints goes to standard
-   * error, and the process stays silent on success.
+   * Parses and runs the invocation: the standard help and version options print to standard
+   * output, a verb's diagnostics go to standard error, and the process stays silent on success.
    *
-   * @param args the invocation: exactly a verb and the project root — anything else is usage
+   * @param args the invocation: a verb with the project root, the standard help and version
+   *     options, or anything else is usage
    * @return the exit status the process should exit with
    */
   public static int execute(String... args) {

@@ -56,6 +56,14 @@ class MainTest {
   }
 
   @Test
+  void runReportsTheBuildsVersion() {
+    var outcome = execute("--version");
+
+    assertThat(outcome.exit()).isEqualTo(0);
+    assertThat(outcome.out()).containsPattern("[0-9]+\\.[0-9]+\\.[0-9]+");
+  }
+
+  @Test
   void runBuildsAProjectWhoseDescriptorOnlyRequiresJdkModules() throws IOException {
     var root = this.tempDir.resolve("jdk-only");
     writeJdkOnlyProject(root);

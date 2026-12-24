@@ -7,7 +7,13 @@ package com.xenoterracide.kalyx.cli;
 import picocli.CommandLine.Command;
 
 /**
- * The run command: the grammar's root, with build as its shipped verb.
+ * The run command: the grammar's root, with build as its shipped verb and picocli's standard
+ * help and version options.
  */
-@Command(name = "run", subcommands = { BuildCommand.class })
+@Command(
+  name = "run",
+  subcommands = { BuildCommand.class },
+  mixinStandardHelpOptions = true,
+  versionProvider = VersionProvider.class
+)
 final class RunCommand {}

@@ -77,6 +77,22 @@ SPDX-License-Identifier: CC0-1.0
   </dependencies>
 
   <build>
+    <resources>
+      <!-- the version the run binary reports; the log4j2 configuration stays byte-exact -->
+      <resource>
+        <directory>src/main/resources</directory>
+        <filtering>true</filtering>
+        <includes>
+          <include>kalyx.properties</include>
+        </includes>
+      </resource>
+      <resource>
+        <directory>src/main/resources</directory>
+        <excludes>
+          <exclude>kalyx.properties</exclude>
+        </excludes>
+      </resource>
+    </resources>
     <plugins>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>

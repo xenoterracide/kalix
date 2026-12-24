@@ -10,7 +10,7 @@ Date: 2026-12-18. Status: approved.
 
 ## Intent
 
-Replace kalix#204 with five stacked, reviewable PRs. Preserve the full
+Replace kalix#204 with six stacked, reviewable PRs. Preserve the full
 product scope. Deliver unlocked build and test first so Kalyx can approach
 self-hosting before lock enforcement exists.
 
@@ -149,7 +149,7 @@ resolution without that module still fails. Replace the old `the lock
 pins no artifacts` message with a missing-framework diagnostic that names
 the unresolved console module; unlocked invocations have no lock to
 blame. No scope record is needed for the unlocked BOM closure. The same
-API accepts a verified locked closure in PR4.
+API accepts a verified locked closure in PR5.
 
 Each verb owns and closes one `Resolution`. `run test` does not invoke
 `BuildVerb` or reuse an argfile from another process. Its existing
@@ -191,13 +191,32 @@ Tests prove basic build, cold-cache build, wildcard rejection, failure-
 atomic output, stale-class removal, diagnostics, and no lock write.
 Development Maven commands retain an OS-level timeout.
 
-### PR2: unlocked `run test`
+### PR2: dogfooding reorganization
 
-**2026-12-24 amendment:** PR2 becomes the dogfooding PR: reorganize this
-repository's own layout for the build and add the `.config/klx/pom.xml`
-configuration it needs, with no new code. Unlocked `run test` follows it.
+**2026-12-24 amendment:** PR2 was unlocked `run test`. The human's
+round-eight feedback redefined it: PR1 must support basic dogfooding —
+"I can compile myself" — on conventional `<dir>/src/main/java` modules,
+and this PR makes this repository that proof with configuration alone.
+Unlocked `run test` moves to PR3; the lock and resolver PRs shift to
+PR4–PR6.
 
-Base: PR1. Branch: `split/02-unlocked-test`.
+Base: PR1. Branch: `split/02-dogfood-reorg`.
+
+Deliver:
+
+- a layout audit conforming every production source set to
+  `<dir>/src/main/java`, moving any that miss it;
+- `.config/klx/pom.xml` with the exact-version BOM the production
+  descriptors require, plus `<modules>` root-relative paths when the
+  pom should choose instead of discovery;
+- `out/` ignored;
+- a real-jar `run build` on this repository: exit 0, classes under
+  `out/module/<name>/classes`, no canonical lock;
+- no new production or test code.
+
+### PR3: unlocked `run test`
+
+Base: PR2. Branch: `split/03-unlocked-test`.
 
 Deliver:
 
@@ -209,12 +228,12 @@ Deliver:
 - process-tree, output, interruption, and timeout regressions.
 
 Unlocked tests start without `run lock` and assert no lockfile appears.
-Move locked digest assertions to PR4. Keep production descriptors free of
+Move locked digest assertions to PR5. Keep production descriptors free of
 test dependencies and engine code off the suite child command.
 
-### PR3: strict lock model
+### PR4: strict lock model
 
-Base: PR2. Branch: `split/03-lock-model`.
+Base: PR3. Branch: `split/04-lock-model`.
 
 Deliver:
 
@@ -227,9 +246,9 @@ Engine and CLI remain unlocked and have no lock-module dependency. This
 PR ships a tested persistence model, not `run lock` or lock enforcement.
 Update only model, schema, and configuration-path documentation here.
 
-### PR4: `run lock` and strict build/test
+### PR5: `run lock` and strict build/test
 
-Base: PR3. Branch: `split/04-locked-verification`.
+Base: PR4. Branch: `split/05-locked-verification`.
 
 Deliver together:
 
@@ -249,9 +268,9 @@ not the old missing-lock failure. Move lock-absence assertions from
 Carry all remaining uncommitted resolved-set, cold JUnit 6.1.3, and locked
 verification fixes here.
 
-### PR5: bounded resolver
+### PR6: bounded resolver
 
-Base: PR4. Branch: `split/05-resolver-bound`.
+Base: PR5. Branch: `split/06-resolver-bound`.
 
 Implement the approved resolver design:
 
@@ -271,7 +290,7 @@ Controlled tests use killable trees and assert no survivors.
 
 No class preloading: loading jig's non-exported classes is the coupling
 the module system exists to prevent. The observed cold-resolution deadlock
-is accepted until PR5's bounded resolver owns the risk. Until then this
+is accepted until PR6's bounded resolver owns the risk. Until then this
 remains an explicit interim limitation, not a resilience claim.
 
 ## Documentation ownership
@@ -288,11 +307,12 @@ belongs in this design. PR/test evidence belongs in the Superpowers plan and
 ledger. Each PR updates only its owning technical spec sections:
 
 - PR1: unlocked build, staging, and compilation contracts.
-- PR2: unlocked suites and process lifecycle contracts.
-- PR3: lock JSON, schema, and persistent-state location.
-- PR4: lock generation, strict selection, resolved-set verification, and
+- PR2: conventional layout conformance and dogfood build configuration.
+- PR3: unlocked suites and process lifecycle contracts.
+- PR4: lock JSON, schema, and persistent-state location.
+- PR5: lock generation, strict selection, resolved-set verification, and
   locked cold-cache behavior.
-- PR5: resolver deadline, cleanup, and timeout contracts.
+- PR6: resolver deadline, cleanup, and timeout contracts.
 
 Unlocked resolution is temporary bootstrap behavior in this design. The
 future self-hosting milestone is Kalyx building and testing this repository
@@ -342,7 +362,7 @@ After each squash merge, retarget the next PR to `develop` and merge
 remaining stack.
 
 Close kalix#204 as superseded only after the first replacement draft is
-open and links the five-PR design. Closing the old PR does not authorize
+open and links the split design. Closing the old PR does not authorize
 any merge. Every replacement merge needs its own explicit approval.
 
 ## Verification and coverage

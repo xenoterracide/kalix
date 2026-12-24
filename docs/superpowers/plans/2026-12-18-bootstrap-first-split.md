@@ -8,7 +8,7 @@ SPDX-License-Identifier: CC-BY-NC-SA-4.0
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use `subagent-driven-development` (recommended) or `executing-plans` to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Replace kalix#204 with five small PRs that deliver unlocked build and test, optional strict locks, and bounded resolution.
+**Goal:** Replace kalix#204 with six small PRs that deliver unlocked build and test, a dogfooded repository, optional strict locks, and bounded resolution.
 
 **Architecture:** Extract each slice from the preserved integration worktree. A concrete `ResolutionPlan` resolves once per verb. `Resolution` exposes the full module closure, so compilation and suites consume the same result in unlocked and locked modes.
 
@@ -41,11 +41,12 @@ SPDX-License-Identifier: CC-BY-NC-SA-4.0
 
 ## Review Focus
 
-- **Absent, legacy, malformed, and valid locks:** Tasks 1 and 4 pin unlocked fallback, legacy ignoring, malformed failure, and strict selection.
-- **Nonempty closure without JUnit Console:** Task 2 proves a resolved commons-only closure still fails suite execution.
-- **Cold cache with real JUnit 6.1.3:** Tasks 2 and 4 prove unlocked and locked paths without version substitution.
+- **Absent, legacy, malformed, and valid locks:** Tasks 1 and 5 pin unlocked fallback, legacy ignoring, malformed failure, and strict selection.
+- **Real-jar dogfooding:** Task 2 compiles this repository itself with configuration alone.
+- **Nonempty closure without JUnit Console:** Task 3 proves a resolved commons-only closure still fails suite execution.
+- **Cold cache with real JUnit 6.1.3:** Tasks 3 and 5 prove unlocked and locked paths without version substitution.
 - **Compilation or staging failure:** Task 1 preserves last-good output and never restores a partially deleted backup.
-- **Resolver expiry and interruption:** Task 5 reserves cleanup time, retains output, and leaves no controlled survivor.
+- **Resolver expiry and interruption:** Task 6 reserves cleanup time, retains output, and leaves no controlled survivor.
 
 ## Shared PR Gate
 
@@ -128,7 +129,7 @@ Update spec 01/02/06/07/09/11 only for unlocked build behavior and staging. Mark
 
 Commit `feat(cli): build without a dependency lock` with the required trailer. Push `split/01-unlocked-build` and open a draft against `develop` with a body covering unlocked bootstrap behavior, atomic output, cold resolution, and the split design.
 
-After that draft exists, close `[kalix#204](https://github.com/xenoterracide/kalix/pull/204)` as superseded. Its closing comment links the replacement PR and the five-PR design. Do not push the integration branch.
+After that draft exists, close `[kalix#204](https://github.com/xenoterracide/kalix/pull/204)` as superseded. Its closing comment links the replacement PR and the split design. Do not push the integration branch.
 
 - [ ] **Step 6: Run the shared PR gate**
 
@@ -136,7 +137,41 @@ Expected: clean engine coverage >=0.90 and CLI coverage >=0.92; fresh tests/stat
 
 ---
 
-### Task 2: PR2 — unlocked `run test`
+### Task 2: PR2 — dogfooding reorganization
+
+**2026-12-24 amendment:** this task replaces the original "unlocked
+`run test`" PR2, which moves to Task 3. The human's round-eight feedback
+requires basic dogfooding — kalyx compiling this repository — before new
+feature code.
+
+**Files:**
+- Create: `.config/klx/pom.xml` with the exact-version BOM the production descriptors require, plus `<modules>` root-relative paths to choose subprojects explicitly instead of discovery.
+- Move: any production source set that misses `<dir>/src/main/java`; none expected, so record the audit.
+- Modify: the ignore list for `out/` build output.
+- Docs: spec 02/05 current-behavior notes only where the audit result changes them. Evaluate consumer-ready impact without adding Current/PR labels.
+- No new production or test code.
+
+- [ ] **Step 1: Audit the layout against the convention**
+
+List every production module's source root. Require `<dir>/src/main/java`. Move any that miss it and note the move; an empty move list is a valid audit result.
+
+- [ ] **Step 2: Add the dogfood configuration**
+
+Write `.config/klx/pom.xml`: `dependencyManagement` entries with exact versions for every module the production descriptors require, and `<modules>` root-relative paths when the pom should choose instead of discovery. Add `out/` to the ignore list.
+
+- [ ] **Step 3: Prove the real jar compiles this repository**
+
+Build the cli jar and run it as the direct-run job does: `run build` on this repository's root. Require exit 0, classes under `out/module/<name>/classes`, and no canonical lock. This run is the task's gate: a failure names the missing configuration, so fix it and rerun.
+
+- [ ] **Step 4: Commit and run the shared PR gate**
+
+Commit `chore: dogfood the kalyx build with configuration alone` with the required trailer. Push `split/02-dogfood-reorg` and open its draft against merged `develop`.
+
+Expected: the real-jar build stays exit 0, Maven floors stay green, and no production or test code changed. Notify and wait for merge approval.
+
+---
+
+### Task 3: PR3 — unlocked `run test`
 
 **Files:**
 - Modify: `module/engine/src/main/java/com/xenoterracide/kalyx/engine/jig/Resolution.java`.
@@ -145,7 +180,7 @@ Expected: clean engine coverage >=0.90 and CLI coverage >=0.92; fresh tests/stat
 - Test: `module/engine/src/test/java/com/xenoterracide/kalyx/engine/{jig/ResolutionTest,suite/SuiteTest}.java`.
 - Test: `module/engine/src/testIntegration/java/com/xenoterracide/kalyx/engine/suite/**`.
 - Test: `module/cli/src/testIntegration/java/com/xenoterracide/kalyx/cli/TestCommandTest.java` and `module/cli/src/test/java/com/xenoterracide/kalyx/cli/TestVerbTest.java`.
-- Docs: PR2-owned suite/process technical specs. Evaluate consumer-ready impact without adding Current/PR labels.
+- Docs: PR3-owned suite/process technical specs. Evaluate consumer-ready impact without adding Current/PR labels.
 
 **Interfaces:**
 - Consumes: `ResolutionPlan.resolve(Path)` from Task 1.
@@ -153,9 +188,9 @@ Expected: clean engine coverage >=0.90 and CLI coverage >=0.92; fresh tests/stat
 - Produces: `Suite.defaultFor(String dir, ModuleFacts facts, Resolution resolution)`.
 - `Suite.defaultFor` uses all resolved modules except those already required by `facts` and locates tool module `org.junit.platform.console` through `pathFor`.
 
-- [ ] **Step 1: Create the PR2 worktree from merged develop**
+- [ ] **Step 1: Create the PR3 worktree from merged develop**
 
-Extract PR2 production and test files from the integration source. Remove lock-model imports and lock-based setup from the new tests. Keep PR1 behavior unchanged.
+Extract PR3 production and test files from the integration source. Remove lock-model imports and lock-based setup from the new tests. Keep PR1 behavior unchanged.
 
 - [ ] **Step 2: Write resolved-closure and unlocked-suite tests**
 
@@ -179,7 +214,7 @@ Check `org.junit.platform.console` presence instead of `!resolution.isEmpty()`. 
 
 Do not read or write a lock. Do not invoke `BuildVerb`. Preserve built-production-class requirements, fork bounds, output capture, and process-tree cleanup.
 
-- [ ] **Step 4: Verify focused GREEN and update PR2 docs**
+- [ ] **Step 4: Verify focused GREEN and update PR3 docs**
 
 Rerun Step 2. Run all suite unit/IT classes, `TestVerbTest`, and `CliProcessTest` under bounded commands. Repeat the unlocked cold JUnit 6.1.3 success path five times; require five exit-0 runs and no survivors.
 
@@ -187,13 +222,13 @@ Update spec 11 only for unlocked suite behavior, full-closure reads, and process
 
 - [ ] **Step 5: Commit and run the shared PR gate**
 
-Commit `feat(cli): run unlocked whitebox suites` with the required trailer. Push `split/02-unlocked-test` and open its draft against current `develop`.
+Commit `feat(cli): run unlocked whitebox suites` with the required trailer. Push `split/03-unlocked-test` and open its draft against current `develop`.
 
 Expected: clean engine >=0.90 and CLI >=0.92; real JUnit 6.1.3; no lock model dependency; no lockfile writes. Notify and wait for merge approval.
 
 ---
 
-### Task 3: PR3 — strict lock model
+### Task 4: PR4 — strict lock model
 
 **Files:**
 - Create from integration: `module/lock/**`.
@@ -205,9 +240,9 @@ Expected: clean engine >=0.90 and CLI >=0.92; real JUnit 6.1.3; no lock model de
 **Interfaces:**
 - Produces: strict `KalyxLock`, `LockedArtifact`, and `AdvisoryState` persistence.
 - `KalyxLock.write(Path)` creates missing parents. Unknown JSON fields fail.
-- Engine and CLI do not consume this module until Task 4.
+- Engine and CLI do not consume this module until Task 5.
 
-- [ ] **Step 1: Create PR3 and run the model tests RED**
+- [ ] **Step 1: Create PR4 and run the model tests RED**
 
 Create the worktree from merged develop. Add `module/lock` and its tests, replace the reactor's config module entry, and remove `module/config`. Do not change engine/CLI dependencies or behavior.
 
@@ -231,13 +266,13 @@ Document the strict schema and canonical persistent-state location. Mark `run lo
 
 - [ ] **Step 4: Commit and run the shared PR gate**
 
-Commit `feat(lock): add strict lock persistence` with the required trailer. Push `split/03-lock-model` and open its draft.
+Commit `feat(lock): add strict lock persistence` with the required trailer. Push `split/04-lock-model` and open its draft.
 
 Expected: lock coverage >=0.90, existing engine/CLI floors remain green, and no `run lock` command is registered yet. Notify and wait for merge approval.
 
 ---
 
-### Task 4: PR4 — `run lock` and strict build/test
+### Task 5: PR5 — `run lock` and strict build/test
 
 **Files:**
 - Extract/modify: `module/engine/src/main/java/com/xenoterracide/kalyx/engine/lock/{LockGenerator,LockVerifier,DigestTools}.java`.
@@ -249,7 +284,7 @@ Expected: lock coverage >=0.90, existing engine/CLI floors remain green, and no 
 - Docs: lock generation, selection, and verification technical specs. Evaluate consumer-ready impact without adding Current/PR labels.
 
 **Interfaces:**
-- Consumes: `ResolutionPlan.resolve(Path)` and lock persistence from Tasks 1–3.
+- Consumes: `ResolutionPlan.resolve(Path)` and lock persistence from Tasks 1–4.
 - Adds: `Resolver.resolve(List<LockedArtifact> pins)` with true-GAV cold-cache mapping.
 - `ResolutionPlan` keeps its public signature. It verifies internally on the locked path and returns the still-open `Resolution`.
 - Only `LockVerb.execute()` writes `KalyxLock` to `<root>/.local/share/klx/kalyx.lock`.
@@ -286,7 +321,7 @@ Do not catch locked failures into the unlocked branch. Both verbs retain one try
 
 Register `lock` in `RunCommand`. Only `LockVerb` invokes `KalyxLock.write`.
 
-- [ ] **Step 3: Verify focused GREEN and update PR4 docs**
+- [ ] **Step 3: Verify focused GREEN and update PR5 docs**
 
 Rerun Step 1. Run all engine lock/jig tests, `MainTest`, and all CLI integration tests under 120-second bounds. Repeat the locked cold JUnit 6.1.3 success plus downloaded-tamper pair five times; require five exit-0 Maven runs and expected CLI outcomes each time.
 
@@ -294,13 +329,13 @@ Update specs 06/11 with lock generation, strict selection, resolved-set verifica
 
 - [ ] **Step 4: Commit and run the shared PR gate**
 
-Commit `feat(lock): verify locked builds and suites` with the required trailer. Push `split/04-locked-verification` and open its draft.
+Commit `feat(lock): verify locked builds and suites` with the required trailer. Push `split/05-locked-verification` and open its draft.
 
 Expected: all three coverage floors pass; absent locks still permit unlocked commands; present locks always select verification; no build/test lock writes. Notify and wait for merge approval.
 
 ---
 
-### Task 5: PR5 — bounded resolver worker
+### Task 6: PR6 — bounded resolver worker
 
 **Files:**
 - Modify: `module/engine/src/main/java/com/xenoterracide/kalyx/engine/jig/Resolver.java`.
@@ -339,7 +374,7 @@ Implement `ResolverWorker` as the real-provider entry point. Move fake-provider 
 
 On interruption, destroy the tree and restore interrupt status. On timeout, return CLI exit 1 through the existing error boundary. Do not retry. Do not preload jig's internals: the deadline owns the cold-resolution deadlock risk PR1 accepted.
 
-- [ ] **Step 3: Verify focused GREEN and update PR5 docs**
+- [ ] **Step 3: Verify focused GREEN and update PR6 docs**
 
 Rerun Step 1. Run all resolver/jig tests. Repeat authentic unlocked cold build/test success and the locked cold success/downloaded-tamper pair five times under 120-second bounds. Require no surviving processes.
 
@@ -347,15 +382,15 @@ Update specs 06/11 with the exact deadline and cleanup contract. State that BOM 
 
 - [ ] **Step 4: Commit and run the final shared PR gate**
 
-Commit `fix: bound jig resolution in a worker` with the required trailer. Push `split/05-resolver-bound` and open its draft.
+Commit `fix: bound jig resolution in a worker` with the required trailer. Push `split/06-resolver-bound` and open its draft.
 
-Expected: all three coverage floors pass, controlled timeout/interruption tests pass, all five PRs' documented technical behavior is present, and no earlier unlocked/locked contract regressed. Any use-case diff must implement a deliberate consumer-ready promise change with rationale and review evidence; otherwise it must be empty. Notify and wait for explicit merge approval.
+Expected: all three coverage floors pass, controlled timeout/interruption tests pass, all six PRs' documented technical behavior is present, and no earlier unlocked/locked contract regressed. Any use-case diff must implement a deliberate consumer-ready promise change with rationale and review evidence; otherwise it must be empty. Notify and wait for explicit merge approval.
 
 ---
 
 ## Self-Review
 
-- Spec coverage: Tasks 1–5 match the five approved PRs; docs, fixes, coverage, and old-PR closure have owners.
+- Spec coverage: Tasks 1–6 match the six approved PRs; docs, fixes, coverage, and old-PR closure have owners.
 - Type consistency: `ResolutionPlan.resolve(Path)`, full-closure `Resolution`, resolution-based `Suite.defaultFor`, and no-arg `Resolver` retain one meaning across tasks.
 - Review focus: every listed failure mode has a named regression in its owning task.
 - Execution boundary: no task merges on its own or starts before the preceding PR merges.

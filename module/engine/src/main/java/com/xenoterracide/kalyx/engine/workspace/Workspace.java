@@ -157,7 +157,6 @@ public final class Workspace {
   public void compileAll(Resolution resolution) {
     Objects.requireNonNull(resolution, "resolution");
     try {
-      var externalArgs = resolution.externalArgs();
       var sourcesByDir = new HashMap<String, List<Path>>();
       for (var dir : this.subprojects.dirs("build")) {
         sourcesByDir.put(this.keyOf(dir), readSources(dir.resolve(MODULE_SOURCES)));
@@ -165,7 +164,7 @@ public final class Workspace {
       var compiled = new ArrayList<Path>();
       for (var module : compileOrder(this.read(List.of(), "build"))) {
         var sources = Objects.requireNonNull(sourcesByDir.get(module.dir()), "no sources for " + module.dir());
-        this.compileModule(externalArgs, module, sources, compiled, resolution);
+        this.compileModule(module, sources, compiled, resolution);
         compiled.add(this.classesDir(module.dir()));
       }
     } catch (IOException e) {
@@ -268,7 +267,6 @@ public final class Workspace {
   }
 
   private void compileModule(
-    List<String> externalArgs,
     WorkspaceModule module,
     List<Path> sources,
     List<Path> siblings,
@@ -276,7 +274,7 @@ public final class Workspace {
   ) throws IOException {
     var output = this.classesDir(module.dir());
     try (var staged = StagedCompileOutput.beside(output)) {
-      var args = new ArrayList<String>(externalArgs);
+      var args = new ArrayList<String>(resolution.externalArgs());
       appendModulePath(args, resolution, siblings);
       args.add(OUTPUT_OPTION);
       args.add(staged.directory().toString());

@@ -42,7 +42,7 @@ SPDX-License-Identifier: CC-BY-NC-SA-4.0
 ## Review Focus
 
 - **Absent, legacy, malformed, and valid locks:** Tasks 1 and 5 pin unlocked fallback, legacy ignoring, malformed failure, and strict selection.
-- **Real-jar dogfooding:** Task 2 delivers a `klx` wrapper and compiles this repository through it.
+- **Real-jar dogfooding:** PR1 delivers the `klx` wrapper; Task 2 compiles this repository through it.
 - **Nonempty closure without JUnit Console:** Task 3 proves a resolved commons-only closure still fails suite execution.
 - **Cold cache with real JUnit 6.1.3:** Tasks 3 and 5 prove unlocked and locked paths without version substitution.
 - **Compilation or staging failure:** Task 1 preserves last-good output and never restores a partially deleted backup.
@@ -135,6 +135,11 @@ After that draft exists, close `[kalix#204](https://github.com/xenoterracide/kal
 
 Expected: clean engine coverage >=0.90 and CLI coverage >=0.92; fresh tests/static checks pass; no lock module exists yet. Notify the human and wait for explicit merge approval.
 
+**2026-12-24 round-ten amendment:** the human requires a README that
+tells a user how to run the tool at merge. The `klx` wrapper, the README
+run story, and the direct-run job's `./klx` invocation join this PR; see
+the design's PR1 section.
+
 ---
 
 ### Task 2: PR2 — dogfooding reorganization
@@ -143,15 +148,13 @@ Expected: clean engine coverage >=0.90 and CLI coverage >=0.92; fresh tests/stat
 `run test`" PR2, which moves to Task 3. The human's round-eight feedback
 requires basic dogfooding — kalyx compiling this repository — before new
 feature code. Round-nine feedback: the hand-built module-path command is
-not a usable run story, so this task also delivers a `klx` wrapper, the
-mvnw pattern, until the `run` shim lands.
+not a usable run story, so a `klx` wrapper bridges until the `run` shim
+lands; round ten moved it into PR1 (Task 1).
 
 **Files:**
-- Create: `klx`, an mvnw-style wrapper assembling the module path from the reactor output and execing the cli module — the runnable face until the `run` shim; shellcheck-clean, SPDX header.
 - Create: `.config/klx/pom.xml` with the exact-version BOM the production descriptors require, plus `<modules>` root-relative paths to choose subprojects explicitly instead of discovery.
 - Move: any production source set that misses `<dir>/src/main/java`; none expected, so record the audit.
 - Modify: the ignore list for `out/` build output.
-- Modify: the direct-run step in `.github/workflows/build.yml` to invoke the wrapper.
 - Docs: spec 02/05 current-behavior notes only where the audit result changes them. Evaluate consumer-ready impact without adding Current/PR labels.
 - No new production or test code.
 
@@ -159,19 +162,17 @@ mvnw pattern, until the `run` shim lands.
 
 List every production module's source root. Require `<dir>/src/main/java`. Move any that miss it and note the move; an empty move list is a valid audit result.
 
-- [ ] **Step 2: Add the dogfood configuration and the wrapper**
+- [ ] **Step 2: Add the dogfood configuration**
 
 Write `.config/klx/pom.xml`: `dependencyManagement` entries with exact versions for every module the production descriptors require, and `<modules>` root-relative paths when the pom should choose instead of discovery. Add `out/` to the ignore list.
 
-Write the `klx` wrapper: locate the cli and engine jars in the reactor output, assemble the dependency module path, and `exec java --module-path … --module com.xenoterracide.kalyx.cli/com.xenoterracide.kalyx.cli.Main "$@"`. It must require no hand-built path from its caller, and it must fail with a diagnostic naming the missing build when the reactor output is absent.
-
 - [ ] **Step 3: Prove the wrapper compiles this repository**
 
-Build the reactor output under the shared bound, then run `./klx build .` from this repository's root. Require exit 0, classes under `out/module/<name>/classes`, and no canonical lock. Then flip the direct-run step to `./klx --version` and `./klx --help`. This run is the task's gate: a failure names the missing configuration, so fix it and rerun.
+Build the reactor output under the shared bound, then run `./klx build .` from this repository's root. Require exit 0, classes under `out/module/<name>/classes`, and no canonical lock. This run is the task's gate: a failure names the missing configuration, so fix it and rerun.
 
 - [ ] **Step 4: Commit and run the shared PR gate**
 
-Commit `chore: dogfood the kalyx build with configs and a klx wrapper` with the required trailer. Push `split/02-dogfood-reorg` and open its draft against merged `develop`.
+Commit `chore: dogfood the kalyx build with configs` with the required trailer. Push `split/02-dogfood-reorg` and open its draft against merged `develop`.
 
 Expected: `./klx build .` stays exit 0, Maven floors stay green, and no production or test code changed. Notify and wait for merge approval.
 

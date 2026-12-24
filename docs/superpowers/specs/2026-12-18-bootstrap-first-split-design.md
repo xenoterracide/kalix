@@ -79,9 +79,9 @@ instead of replacing them with parallel implementations.
 - No stale-lock detector or `run lock --check` in this stack.
 - No automatic resolver retry or resume.
 - No packaging, wrappers, migration, hooks, `add`, `fetch`, or layering.
-  The one exemption: PR2's temporary `klx` repo script, a bridge that
-  retires when the `run` shim lands; the consumer-ready wrapper stays
-  out of this stack.
+  The one exemption: the repository's temporary `klx` script, a bridge
+  that retires when the `run` shim lands; the consumer-ready wrapper
+  stays out of this stack.
 - No rewrite of dated design records to describe intermediate PR states.
 
 ## Anti-goals
@@ -184,7 +184,15 @@ Deliver:
 - picocli `run build`, common error boundary, and exit codes;
 - cold-cache unlocked build without a preceding `run lock`;
 - no lockfile creation;
-- bounded test-only `CliProcess` and its regression.
+- bounded test-only `CliProcess` and its regression;
+- the `klx` wrapper, mvnw-style, assembling the module path from the
+  reactor output until the `run` shim lands.
+
+**2026-12-24 round-ten amendment:** the human requires a README that
+tells a user how to run the tool at merge. The `klx` wrapper, the README
+run story, and the direct-run job's `./klx` invocation move into this
+PR; PR2 keeps the layout audit, the dogfood configs, and the
+`./klx build .` gate.
 
 Carry the uncommitted staging commit-point fix and test-harness lifecycle
 fixes here. Omit `Resolver.resolve(List<LockedArtifact>)`, `JigCache`
@@ -202,9 +210,10 @@ round-eight feedback redefined it: PR1 must support basic dogfooding —
 and this PR makes this repository that proof with configuration and no
 new feature code.
 Round-nine feedback: a hand-built `java --module-path` command is not a
-usable way to run the tool, so PR2 also delivers a `klx` wrapper — the
-mvnw pattern — until the `run` shim lands. Unlocked `run test` moves to
-PR3; the lock and resolver PRs shift to PR4–PR6.
+usable way to run the tool, so a `klx` wrapper — the mvnw pattern —
+bridges until the `run` shim lands; round ten moved it into PR1.
+Unlocked `run test` moves to PR3; the lock and resolver PRs shift to
+PR4–PR6.
 
 Base: PR1. Branch: `split/02-dogfood-reorg`.
 
@@ -215,10 +224,6 @@ Deliver:
 - `.config/klx/pom.xml` with the exact-version BOM the production
   descriptors require, plus `<modules>` root-relative paths when the
   pom should choose instead of discovery;
-- `klx`, an mvnw-style wrapper assembling the module path from the
-  reactor output so users and CI run `./klx` instead of a hand-built
-  `java --module-path` command — the bridge until the `run` shim lands,
-  and the only deliverable that is not configuration;
 - `out/` ignored;
 - `./klx build .` on this repository, after a bounded reactor build:
   exit 0, classes under `out/module/<name>/classes`, no canonical lock;

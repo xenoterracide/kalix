@@ -196,9 +196,12 @@ Development Maven commands retain an OS-level timeout.
 **2026-12-24 amendment:** PR2 was unlocked `run test`. The human's
 round-eight feedback redefined it: PR1 must support basic dogfooding —
 "I can compile myself" — on conventional `<dir>/src/main/java` modules,
-and this PR makes this repository that proof with configuration alone.
-Unlocked `run test` moves to PR3; the lock and resolver PRs shift to
-PR4–PR6.
+and this PR makes this repository that proof with configuration and no
+new feature code.
+Round-nine feedback: a hand-built `java --module-path` command is not a
+usable way to run the tool, so PR2 also delivers a `klx` wrapper — the
+mvnw pattern — until the `run` shim lands. Unlocked `run test` moves to
+PR3; the lock and resolver PRs shift to PR4–PR6.
 
 Base: PR1. Branch: `split/02-dogfood-reorg`.
 
@@ -209,8 +212,12 @@ Deliver:
 - `.config/klx/pom.xml` with the exact-version BOM the production
   descriptors require, plus `<modules>` root-relative paths when the
   pom should choose instead of discovery;
+- `klx`, an mvnw-style wrapper assembling the module path from the
+  reactor output so users and CI run `./klx` instead of a hand-built
+  `java --module-path` command — the bridge until the `run` shim lands,
+  and the only deliverable that is not configuration;
 - `out/` ignored;
-- a real-jar `run build` on this repository: exit 0, classes under
+- `./klx build` on this repository: exit 0, classes under
   `out/module/<name>/classes`, no canonical lock;
 - no new production or test code.
 

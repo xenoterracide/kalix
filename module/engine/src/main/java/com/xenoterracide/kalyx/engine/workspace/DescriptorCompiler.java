@@ -14,6 +14,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -116,9 +117,7 @@ final class DescriptorCompiler {
   }
 
   static List<Path> externalModules(List<Path> externalJars, List<Path> stubs) {
-    var entries = new ArrayList<Path>(externalJars);
-    entries.addAll(stubs);
-    return entries;
+    return Stream.concat(externalJars.stream(), stubs.stream()).toList();
   }
 
   static void compileDescriptors(List<WorkspaceModule> scanned, List<Path> externalModules, Path output) {

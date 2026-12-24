@@ -12,6 +12,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.regex.MatchResult;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -32,6 +34,8 @@ public record Resolution(
   private static final Pattern PATH_SEPARATOR = Pattern.compile(Pattern.quote(File.pathSeparator));
 
   private static final Pattern MODULE_SEPARATOR = Pattern.compile(",");
+
+  private static final Pattern ESCAPE_SEQUENCE = Pattern.compile("\\\\([\\\\\"nrtf])");
 
   /**
    * Stores unmodifiable copies of the components.
@@ -59,7 +63,7 @@ public record Resolution(
 
   /**
    * Parses the argfile jig resolved: a {@code --module-path} value line and an
-   * {@code --add-modules} value line.
+   * {@code --add-modules} value line, each decoded from jig's Java argument-file quoting.
    *
    * @param file the argfile jig wrote
    * @return the resolved module path, root modules, and argfile
@@ -86,7 +90,30 @@ public record Resolution(
     if (index < 0 || index + 1 >= lines.size()) {
       throw new IllegalStateException("argfile " + file + " lacks " + option + " or its value");
     }
-    return lines.get(index + 1);
+    return decode(lines.get(index + 1));
+  }
+
+  // jig quotes an argument that holds whitespace, a backslash, a quote, an apostrophe, or a hash,
+  // escaping backslashes, quotes, and control characters; a cache path with spaces therefore
+  // arrives quoted and must be decoded before it can become a path
+  private static String decode(String line) {
+    if (line.length() < 2 || line.charAt(0) != '"' || line.charAt(line.length() - 1) != '"') {
+      return line;
+    }
+    return ESCAPE_SEQUENCE.matcher(line.substring(1, line.length() - 1)).replaceAll(escape ->
+      Matcher.quoteReplacement(unescaped(escape))
+    );
+  }
+
+  // \\ and \" keep the escaped character: the backslash only marks the escape
+  private static String unescaped(MatchResult escape) {
+    return switch (escape.group(1).charAt(0)) {
+      case 'n' -> "\n";
+      case 'r' -> "\r";
+      case 't' -> "\t";
+      case 'f' -> "\f";
+      default -> escape.group(1);
+    };
   }
 
   private static List<Path> paths(String joined) {

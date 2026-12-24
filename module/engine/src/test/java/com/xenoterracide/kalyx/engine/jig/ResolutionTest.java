@@ -41,6 +41,39 @@ class ResolutionTest {
   }
 
   @Test
+  void parseDecodesQuotedModulePathValues() throws Exception {
+    var cache = this.tempDir.resolve("kalyx pr229 cache");
+    var first = cache.resolve("commons-lang3-3.18.0.jar");
+    var second = cache.resolve("junit-jupiter-api-6.1.3.jar");
+    var argfile = this.tempDir.resolve("resolve.args");
+    Files.writeString(
+      argfile,
+      "--module-path\n\"" + first + File.pathSeparator + second + "\"\n--add-modules\norg.apache.commons.lang3\n"
+    );
+
+    try (var resolution = Resolution.parse(argfile)) {
+      assertThat(resolution.modulePath()).containsExactly(first, second);
+    }
+  }
+
+  @Test
+  void parseDecodesEscapesInsideQuotedValues() throws Exception {
+    var argfile = this.tempDir.resolve("resolve.args");
+    Files.writeString(
+      argfile,
+      "--module-path\n\"/tmp/cache \\\\ a\\\"quote\\\".jar" +
+        ":/tmp/cache/plain.jar\"\n--add-modules\norg.apache.commons.lang3\n"
+    );
+
+    try (var resolution = Resolution.parse(argfile)) {
+      assertThat(resolution.modulePath()).containsExactly(
+        Path.of("/tmp/cache \\ a\"quote\".jar"),
+        Path.of("/tmp/cache/plain.jar")
+      );
+    }
+  }
+
+  @Test
   void emptyResolutionHasNoExternalArgumentsOrArgfile() {
     var resolution = Resolution.empty();
 

@@ -50,6 +50,18 @@ class BuildCommandTest {
   }
 
   @Test
+  void runBuildResolvesThroughACachePathWithSpaces() throws IOException, InterruptedException {
+    var root = SampleProjects.writeTo(this.tempDir.resolve("pr229 project"));
+    var cache = Files.createDirectory(this.tempDir.resolve("pr229 cache"));
+
+    var outcome = CliProcess.run(cache, "build", root.toString());
+
+    assertThat(outcome.exit()).as(outcome.output()).isEqualTo(ExitCode.OK.value());
+    assertSampleClasses(root);
+    assertThat(root.resolve(CANONICAL_LOCK)).doesNotExist();
+  }
+
+  @Test
   void runBuildIgnoresALegacyRootLock() throws IOException {
     var root = SampleProjects.writeTo(this.tempDir);
     var legacyLock = root.resolve("kalyx.lock");

@@ -5,6 +5,7 @@
 package com.xenoterracide.kalyx.cli;
 
 import com.xenoterracide.kalyx.engine.jig.JigTool;
+import com.xenoterracide.kalyx.engine.jig.RelocationSeed;
 import com.xenoterracide.kalyx.engine.lock.ResolutionPlan;
 import com.xenoterracide.kalyx.engine.workspace.Workspace;
 import java.nio.file.Path;
@@ -48,7 +49,7 @@ final class ProjectBuilder {
    */
   void execute() {
     this.log.info("building {}", this.root);
-    try (var plan = new ResolutionPlan(this.jig).plan(this.root)) {
+    try (var plan = new ResolutionPlan(this.jig, RelocationSeed.inTheDefaultCache()).plan(this.root)) {
       new Workspace(this.root, plan.bom().subprojects()).compileAll(plan.resolution());
     }
   }

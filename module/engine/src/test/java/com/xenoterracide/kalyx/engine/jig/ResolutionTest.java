@@ -83,6 +83,33 @@ class ResolutionTest {
   }
 
   @Test
+  void mergeKeepsTheExternalArgfileAndAppendsTheImageEntries() {
+    var external = new Resolution(
+      List.of(Path.of("external.jar")),
+      List.of("external.module"),
+      Path.of("resolve.args")
+    );
+    var image = new Resolution(List.of(Path.of("image.jar")), List.of("image.module"), null);
+
+    var merged = Resolution.merge(external, image);
+
+    assertThat(merged.modulePath()).containsExactly(Path.of("external.jar"), Path.of("image.jar"));
+    assertThat(merged.addModules()).containsExactly("external.module", "image.module");
+    assertThat(merged.argfile()).isEqualTo(Path.of("resolve.args"));
+  }
+
+  @Test
+  void mergeOfNoExternalsCarriesOnlyTheImageEntries() {
+    var image = new Resolution(List.of(Path.of("image.jar")), List.of("image.module"), null);
+
+    var merged = Resolution.merge(Resolution.empty(), image);
+
+    assertThat(merged.modulePath()).containsExactly(Path.of("image.jar"));
+    assertThat(merged.addModules()).containsExactly("image.module");
+    assertThat(merged.argfile()).isNull();
+  }
+
+  @Test
   void closeDeletesTheRetainedArgfile() throws Exception {
     var argfile = Files.createFile(this.tempDir.resolve("resolve.args"));
     var resolution = new Resolution(List.of(), List.of("module"), argfile);

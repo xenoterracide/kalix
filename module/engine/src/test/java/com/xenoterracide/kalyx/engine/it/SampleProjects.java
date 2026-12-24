@@ -9,7 +9,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Materializes the Canonical, Sibling, and Nested Sample Projects the build integration tests use.
+ * Materializes the Canonical, Sibling, Nested, Image-Pinned, Image-Only, and Stax-Pinned Sample
+ * Projects the build integration tests use.
  */
 public final class SampleProjects {
 
@@ -59,6 +60,82 @@ public final class SampleProjects {
   </project>
   """;
 
+  /** The Image-Pinned Sample Project's pom: one pin jig locates, one the BOM names. */
+  private static final String IMAGE_PINNED_BOM_POM = """
+  <?xml version="1.0" encoding="UTF-8"?>
+  <project xmlns="http://maven.apache.org/POM/4.0.0">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>com.example</groupId>
+    <artifactId>image-parent</artifactId>
+    <version>1.0.0</version>
+    <packaging>pom</packaging>
+    <dependencyManagement>
+      <dependencies>
+        <dependency>
+          <groupId>org.apache.commons</groupId>
+          <artifactId>commons-lang3</artifactId>
+          <version>3.18.0</version>
+        </dependency>
+        <dependency>
+          <groupId>org.apache.maven</groupId>
+          <artifactId>maven-model</artifactId>
+          <version>3.10.2</version>
+          <classifier>org.apache.maven.v3.model</classifier>
+        </dependency>
+      </dependencies>
+    </dependencyManagement>
+  </project>
+  """;
+
+  /** The Stax-Pinned Sample Project's pom: one pin jig locates, one the BOM names. */
+  private static final String STAX_BOM_POM = """
+  <?xml version="1.0" encoding="UTF-8"?>
+  <project xmlns="http://maven.apache.org/POM/4.0.0">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>com.example</groupId>
+    <artifactId>stax-parent</artifactId>
+    <version>1.0.0</version>
+    <packaging>pom</packaging>
+    <dependencyManagement>
+      <dependencies>
+        <dependency>
+          <groupId>org.apache.commons</groupId>
+          <artifactId>commons-lang3</artifactId>
+          <version>3.18.0</version>
+        </dependency>
+        <dependency>
+          <groupId>org.codehaus.woodstox</groupId>
+          <artifactId>stax2-api</artifactId>
+          <version>4.3.0</version>
+          <classifier>org.codehaus.stax2</classifier>
+        </dependency>
+      </dependencies>
+    </dependencyManagement>
+  </project>
+  """;
+
+  /** The Image-Only Sample Project's pom: the one pin the BOM names and the image loads. */
+  private static final String IMAGE_ONLY_BOM_POM = """
+  <?xml version="1.0" encoding="UTF-8"?>
+  <project xmlns="http://maven.apache.org/POM/4.0.0">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>com.example</groupId>
+    <artifactId>model-only-parent</artifactId>
+    <version>1.0.0</version>
+    <packaging>pom</packaging>
+    <dependencyManagement>
+      <dependencies>
+        <dependency>
+          <groupId>org.apache.maven</groupId>
+          <artifactId>maven-model</artifactId>
+          <version>3.10.2</version>
+          <classifier>org.apache.maven.v3.model</classifier>
+        </dependency>
+      </dependencies>
+    </dependencyManagement>
+  </project>
+  """;
+
   private static final String NESTED_MODULE_INFO = """
   module com.example.nested {
   }
@@ -76,6 +153,46 @@ public final class SampleProjects {
   class Greeter {
     String greet() {
       return "hello";
+    }
+  }
+  """;
+
+  private static final String MODEL_MODULE_INFO = """
+  module com.example.model {
+    requires org.apache.maven.v3.model;
+    requires org.apache.commons.lang3;
+  }
+  """;
+
+  private static final String MODEL_ONLY_MODULE_INFO = """
+  module com.example.model {
+    requires org.apache.maven.v3.model;
+  }
+  """;
+
+  private static final String MODEL_GREETER = """
+  package com.example.model;
+
+  class Greeter {
+    String id(org.apache.maven.model.Model model) {
+      return model.getId();
+    }
+  }
+  """;
+
+  private static final String STAX_MODULE_INFO = """
+  module com.example.stax {
+    requires org.codehaus.stax2;
+    requires org.apache.commons.lang3;
+  }
+  """;
+
+  private static final String STAX_GREETER = """
+  package com.example.stax;
+
+  class Greeter {
+    String factory() {
+      return org.codehaus.stax2.XMLInputFactory2.class.getName();
     }
   }
   """;
@@ -130,6 +247,68 @@ public final class SampleProjects {
     Files.createDirectories(root.resolve("com.example.app/src/main/java/com/example/app"));
     Files.writeString(root.resolve("com.example.app/src/main/java/module-info.java"), MODULE_INFO);
     Files.writeString(root.resolve("com.example.app/src/main/java/com/example/app/Greeter.java"), GREETER);
+    return root;
+  }
+
+  /**
+   * Writes the Image-Pinned Sample Project's files, without a {@code kalyx.lock}: a module whose
+   * pinned dependency the BOM names and the running image already loads, beside one jig locates.
+   *
+   * @param dir the directory the project is written into
+   * @return the project root, {@code dir} itself
+   * @throws IOException when the files cannot be written
+   */
+  public static Path writeImagePinnedTo(Path dir) throws IOException {
+    var root = dir.toAbsolutePath().normalize();
+    Files.createDirectories(root.resolve(".config/klx"));
+    Files.writeString(root.resolve(".config/klx/pom.xml"), IMAGE_PINNED_BOM_POM);
+    var module = root.resolve("com.example.model/src/main/java");
+    var source = module.resolve("com/example/model");
+    Files.createDirectories(source);
+    Files.writeString(module.resolve("module-info.java"), MODEL_MODULE_INFO);
+    Files.writeString(source.resolve("Greeter.java"), MODEL_GREETER);
+    return root;
+  }
+
+  /**
+   * Writes the Image-Only Sample Project's files, without a {@code kalyx.lock}: a module whose
+   * only pinned dependency the BOM names and the running image already loads.
+   *
+   * @param dir the directory the project is written into
+   * @return the project root, {@code dir} itself
+   * @throws IOException when the files cannot be written
+   */
+  public static Path writeImageOnlyTo(Path dir) throws IOException {
+    var root = dir.toAbsolutePath().normalize();
+    Files.createDirectories(root.resolve(".config/klx"));
+    Files.writeString(root.resolve(".config/klx/pom.xml"), IMAGE_ONLY_BOM_POM);
+    var module = root.resolve("com.example.model/src/main/java");
+    var source = module.resolve("com/example/model");
+    Files.createDirectories(source);
+    Files.writeString(module.resolve("module-info.java"), MODEL_ONLY_MODULE_INFO);
+    Files.writeString(source.resolve("Greeter.java"), MODEL_GREETER);
+    return root;
+  }
+
+  /**
+   * Writes the Stax-Pinned Sample Project's files, without a {@code kalyx.lock}: a module whose
+   * pinned dependency the BOM names and jig cannot locate, so the build must seed its relocation.
+   * The BOM also pins commons-lang3, which jig locates; that lookup initializes jig's location
+   * cache before the seed writes.
+   *
+   * @param dir the directory the project is written into
+   * @return the project root, {@code dir} itself
+   * @throws IOException when the files cannot be written
+   */
+  public static Path writeStaxTo(Path dir) throws IOException {
+    var root = dir.toAbsolutePath().normalize();
+    Files.createDirectories(root.resolve(".config/klx"));
+    Files.writeString(root.resolve(".config/klx/pom.xml"), STAX_BOM_POM);
+    var module = root.resolve("com.example.stax/src/main/java");
+    var source = module.resolve("com/example/stax");
+    Files.createDirectories(source);
+    Files.writeString(module.resolve("module-info.java"), STAX_MODULE_INFO);
+    Files.writeString(source.resolve("Greeter.java"), STAX_GREETER);
     return root;
   }
 

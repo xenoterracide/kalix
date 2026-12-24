@@ -19,6 +19,7 @@ import java.util.regex.Pattern;
 import org.apache.maven.model.Dependency;
 import org.apache.maven.model.io.xpp3.MavenXpp3Reader;
 import org.codehaus.plexus.util.xml.pull.XmlPullParserException;
+import org.jspecify.annotations.Nullable;
 
 /** A pom.xml's {@code dependencyManagement} constraints and declared subprojects. */
 public final class ProjectPom {
@@ -26,6 +27,8 @@ public final class ProjectPom {
   private static final String GAV_SEPARATOR = ":";
 
   private static final Pattern LITERAL_VERSION = Pattern.compile("[A-Za-z0-9][A-Za-z0-9_.+\\-]*");
+
+  private static final Pattern MODULE_NAME = Pattern.compile("[A-Za-z_$][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)*");
 
   private final List<BomConstraint> constraints;
 
@@ -80,7 +83,17 @@ public final class ProjectPom {
     ) {
       throw new IllegalArgumentException(entry + " has a non-exact <version>: " + version);
     }
-    return new BomConstraint(dep.getGroupId(), dep.getArtifactId(), version);
+    return new BomConstraint(dep.getGroupId(), dep.getArtifactId(), version, moduleName(dep, entry));
+  }
+
+  @Nullable
+  private static String moduleName(Dependency dep, String entry) {
+    var classifier = dep.getClassifier();
+    var moduleName = classifier == null || classifier.isBlank() ? null : classifier;
+    if (moduleName != null && !MODULE_NAME.matcher(moduleName).matches()) {
+      throw new IllegalArgumentException(entry + " declares an invalid module name: " + moduleName);
+    }
+    return moduleName;
   }
 
   /**
@@ -103,7 +116,8 @@ public final class ProjectPom {
   }
 
   /**
-   * Maps every constraint to the module jig names for its coordinates.
+   * Maps every constraint to the module it resolves through: a constraint that declares a module
+   * name keeps it, and jig names the rest.
    *
    * @param jig the engine's jig tool
    * @return the constraints keyed by module, in constraint order
@@ -112,9 +126,12 @@ public final class ProjectPom {
   public Map<String, BomConstraint> pins(JigTool jig) {
     var pins = new LinkedHashMap<String, BomConstraint>();
     for (var constraint : this.constraints) {
-      var module = jig
-        .lookupModule(constraint.group(), constraint.artifact(), constraint.version())
-        .orElseThrow(() -> new IllegalStateException("jig could not map " + gav(constraint) + " to a module"));
+      var module =
+        constraint.moduleName() == null
+          ? jig
+              .lookupModule(constraint.group(), constraint.artifact(), constraint.version())
+              .orElseThrow(() -> new IllegalStateException("jig could not map " + gav(constraint) + " to a module"))
+          : constraint.moduleName();
       if (pins.putIfAbsent(module, constraint) != null) {
         throw new IllegalStateException("the BOM maps two entries to module " + module);
       }

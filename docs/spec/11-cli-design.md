@@ -39,7 +39,7 @@ Everything build prints goes to standard error. Success is silent.
 ### `run build`
 
 `ResolutionPlan.plan` reads `<project-root>/.config/klx/pom.xml` and returns
-the BOM beside its open `Resolution`. One try-with-resources in `BuildVerb`
+the BOM beside its open `Resolution`. One try-with-resources in `ProjectBuilder`
 owns and closes the plan. Build resolves the BOM once per invocation.
 
 A cold cache may download artifacts. Build never creates

@@ -30,9 +30,8 @@ final class VersionProvider implements IVersionProvider {
     try (stream) {
       var properties = new Properties();
       properties.load(stream);
-      return new String[] {
-        ObjectTools.illegalStateNull(properties.getProperty("version"), "kalyx.properties has no version"),
-      };
+      var version = ObjectTools.illegalStateNull(properties.getProperty("version"), "kalyx.properties has no version");
+      return new String[] { version };
     }
   }
 }

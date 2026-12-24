@@ -20,8 +20,8 @@ repository once, then run the CLI through the `klx` wrapper:
 `build` compiles every conventional subproject of a project —
 `<dir>/src/main/java` with a `module-info.java`, flat at the root or one
 container directory deep — and needs a `.config/klx/pom.xml` BOM. It
-writes classes to `out/<subproject>/classes` and never reads or writes a
-lock.
+writes classes to `out/<subproject>/classes`, mirroring each
+subproject's location, and never reads or writes a lock.
 
 ## Install
 
@@ -37,5 +37,5 @@ Use.
 
 Project code: [PolyForm-Small-Business-1.0.0](https://polyformproject.org/licenses/small-business/1.0.0/) OR [PolyForm-Noncommercial-1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0/).
 Documentation: [CC-BY-NC-SA-4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
-Copyright © 2015-2026 Caleb Cushing. Full texts live in [LICENSES](LICENSES).
+Copyright © 2026 Caleb Cushing. Full texts live in [LICENSES](LICENSES).
 Each file carries its own SPDX header. A file may use a different license.

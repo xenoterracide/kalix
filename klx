@@ -9,7 +9,7 @@
 
 set -eu
 
-repo=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+repo=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 
 cli=''
 engine=''
@@ -37,7 +37,7 @@ fi
 classpath=$repo/module/cli/target/classpath.txt
 if [ ! -f "$classpath" ] ||
   [ -n "$(find "$repo/pom.xml" "$repo/module" -name pom.xml -newer "$classpath" -print -quit 2>/dev/null)" ]; then
-  (cd "$repo" && ./mvnw -B -q --no-transfer-progress -pl module/cli dependency:build-classpath -Dmdep.outputFile="$classpath")
+  (cd "$repo" && ./mvnw -B -q --no-transfer-progress -pl module/cli --also-make dependency:build-classpath -Dmdep.outputFile="$classpath")
 fi
 
 deps=$(tr ':' '\n' <"$classpath" | grep -vE '/module/|kalyx-' | paste -sd: -)

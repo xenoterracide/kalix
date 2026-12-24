@@ -163,17 +163,17 @@ List every production module's source root. Require `<dir>/src/main/java`. Move 
 
 Write `.config/klx/pom.xml`: `dependencyManagement` entries with exact versions for every module the production descriptors require, and `<modules>` root-relative paths when the pom should choose instead of discovery. Add `out/` to the ignore list.
 
-Write the `klx` wrapper: locate the cli and engine jars in the reactor output, assemble the dependency module path, and `exec java --module-path … --module com.xenoterracide.kalyx.cli/com.xenoterracide.kalyx.cli.Main "$@"`. It must require no hand-built path from its caller.
+Write the `klx` wrapper: locate the cli and engine jars in the reactor output, assemble the dependency module path, and `exec java --module-path … --module com.xenoterracide.kalyx.cli/com.xenoterracide.kalyx.cli.Main "$@"`. It must require no hand-built path from its caller, and it must fail with a diagnostic naming the missing build when the reactor output is absent.
 
 - [ ] **Step 3: Prove the wrapper compiles this repository**
 
-Run `./klx build` on this repository's root. Require exit 0, classes under `out/module/<name>/classes`, and no canonical lock. Then flip the direct-run step to `./klx --version` and `./klx --help`. This run is the task's gate: a failure names the missing configuration, so fix it and rerun.
+Build the reactor output under the shared bound, then run `./klx build .` from this repository's root. Require exit 0, classes under `out/module/<name>/classes`, and no canonical lock. Then flip the direct-run step to `./klx --version` and `./klx --help`. This run is the task's gate: a failure names the missing configuration, so fix it and rerun.
 
 - [ ] **Step 4: Commit and run the shared PR gate**
 
 Commit `chore: dogfood the kalyx build with configs and a klx wrapper` with the required trailer. Push `split/02-dogfood-reorg` and open its draft against merged `develop`.
 
-Expected: `./klx build` stays exit 0, Maven floors stay green, and no production or test code changed. Notify and wait for merge approval.
+Expected: `./klx build .` stays exit 0, Maven floors stay green, and no production or test code changed. Notify and wait for merge approval.
 
 ---
 

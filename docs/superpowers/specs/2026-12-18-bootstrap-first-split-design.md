@@ -52,14 +52,14 @@ new bootstrap contract.
 
 ### Build-first branch order — picked
 
-Use unlocked build, unlocked test, lock model, lock command plus strict
-verification, and bounded resolver. Every PR has a compiling, tested
-result. Later PRs consume earlier interfaces instead of replacing them
-with parallel implementations.
+Use unlocked build, the dogfooding reorganization, unlocked test, lock
+model, lock command plus strict verification, and bounded resolver. Every
+PR has a compiling, tested result. Later PRs consume earlier interfaces
+instead of replacing them with parallel implementations.
 
 ## Goals
 
-- Five stacked PRs with narrow final diffs.
+- Six stacked PRs with narrow final diffs.
 - One active review at a time.
 - Unlocked `run build` and `run test` before lock enforcement.
 - One resolution per verb invocation.
@@ -78,7 +78,9 @@ with parallel implementations.
 - No implicit production compilation from `run test`.
 - No stale-lock detector or `run lock --check` in this stack.
 - No automatic resolver retry or resume.
-- No packaging, wrappers, migration, hooks, `add`, `fetch`, or layering.
+- No packaging, migration, hooks, `add`, `fetch`, or layering. The one
+  wrapper exception: PR2's `klx` repo script, a bridge that retires when
+  the `run` shim lands — not a wrapper deliverable.
 - No rewrite of dated design records to describe intermediate PR states.
 
 ## Anti-goals
@@ -217,8 +219,8 @@ Deliver:
   `java --module-path` command — the bridge until the `run` shim lands,
   and the only deliverable that is not configuration;
 - `out/` ignored;
-- `./klx build` on this repository: exit 0, classes under
-  `out/module/<name>/classes`, no canonical lock;
+- `./klx build .` on this repository, after a bounded reactor build:
+  exit 0, classes under `out/module/<name>/classes`, no canonical lock;
 - no new production or test code.
 
 ### PR3: unlocked `run test`

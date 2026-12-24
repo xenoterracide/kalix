@@ -1,12 +1,69 @@
 # CLI Design
 
 <!--
-SPDX-FileCopyrightText: Copyright © 2026 Caleb Cushing
+SPDX-FileCopyrightText: 2026 Caleb Cushing
 
 SPDX-License-Identifier: CC-BY-NC-SA-4.0
 -->
 
 > **Status:** 🚧 Draft
+>
+> **Implementation status:** Only “Current: `run build`” describes shipped
+> behavior. Every later section is Future design.
+
+## Current: `run build`
+
+The command-line tool is `run`. The `engine` module owns BOM resolution and
+workspace compilation. The `cli` module owns `Main`, picocli adapters, and the
+build verb. Dependencies remain `cli -> engine`. The existing `config` module
+stays independent. No lock module exists.
+
+### The parser is picocli
+
+The shipped grammar is `run build <project-root>`. Only `build` is registered.
+The root also accepts picocli's standard `--help` and `--version`, which print
+to standard output and exit 0. Unknown verbs, including `lock` and `test`,
+produce usage exit 2.
+
+A verb failure prints a diagnostic starting with `kalyx: ` and exits 1.
+Compiler output may follow that line. A grammar violation prints picocli usage
+and exits 2. Exit codes are 0 for success, 1 for failure, and 2 for usage. Code
+3 remains reserved.
+
+### One verb per invocation
+
+Every invocation is the standard `--help` or `--version` option, or one verb
+with one project root. There is no task chaining or per-module selection.
+Everything build prints goes to standard error. Success is silent.
+
+### `run build`
+
+`ResolutionPlan.plan` reads `<project-root>/.config/klx/pom.xml` and returns
+the BOM beside its open `Resolution`. One try-with-resources in `ProjectBuilder`
+owns and closes the plan. Build resolves the BOM once per invocation.
+
+A cold cache may download artifacts. Build never creates
+`.local/share/klx/kalyx.lock` and ignores a legacy project-root `kalyx.lock`.
+Unlocked resolution is not reproducible and is not verified against committed
+SHA-256 hashes. Strict lock verification and `run test` remain Future.
+
+`JigTool` invokes jig only through its tool provider and loads none of
+jig's non-exported classes. The observed cold parallel-resolution deadlock
+is accepted until the bounded resolver worker (Future) owns the risk.
+
+The workspace takes its subprojects from the BOM pom's `<modules>` —
+root-relative paths, the Maven idiom — or, when the pom declares none,
+discovers the conventional layout: every root-level directory with
+`src/main/java` sources, plus one container level deeper. A declared
+subproject without sources fails the build.
+
+Each subproject compiles by direct source listing into
+`out/<subproject>/classes`, keyed by its root-relative path.
+Compilation writes to a sibling staging directory. Failure removes staging and
+preserves the last-good destination. Success replaces the whole destination,
+so classes from deleted sources do not survive. Replacement is the commit
+point. Later backup cleanup is best-effort: failure keeps new output and any
+remaining old backup bytes. A retained or partial backup is never restored.
 
 ## No Task Chaining
 

@@ -1,7 +1,7 @@
 # Spring App Commons: Gradle vs Kalyx Comparison
 
 <!--
-SPDX-FileCopyrightText: Copyright © 2024-2026 Caleb Cushing
+SPDX-FileCopyrightText: 2024-2026 Caleb Cushing
 
 SPDX-License-Identifier: CC-BY-NC-SA-4.0
 -->

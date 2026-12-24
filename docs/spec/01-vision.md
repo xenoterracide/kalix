@@ -1,17 +1,35 @@
 # Kalyx Vision & Philosophy
 
 <!--
-SPDX-FileCopyrightText: Copyright © 2026 Caleb Cushing
+SPDX-FileCopyrightText: 2026 Caleb Cushing
 SPDX-FileCopyrightText: 2026 Kalyx Contributors
 
 SPDX-License-Identifier: CC-BY-NC-SA-4.0
 -->
 
 > **Status:** 🚧 Draft
+>
+> **Implementation status:** Only “Current: unlocked build” describes shipped
+> behavior. Every other section is Future design.
 
 ## What is Kalyx?
 
 A build system and dependency manager for the Java ecosystem.
+
+## Current: unlocked build
+
+`run build <project-root>` reads `.config/klx/pom.xml` and resolves its BOM
+closure once through `jig`. A cold cache may download artifacts. Build requires
+no dependency lock and creates no `.local/share/klx/kalyx.lock`. A legacy root
+`kalyx.lock` remains ignored.
+
+Unlocked resolution is not reproducible and does not verify artifacts against
+committed SHA-256 hashes. Strict lock verification is Future.
+
+Compilation writes sibling staging output. Failed compilation preserves
+last-good classes. Successful replacement removes stale classes and is the
+commit point. Later backup cleanup is best-effort and never restores old output
+over new output.
 
 ## Core Principles
 

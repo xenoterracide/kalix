@@ -1,12 +1,18 @@
 # Subprojects
 
 <!--
-SPDX-FileCopyrightText: Copyright © 2026 Caleb Cushing
+SPDX-FileCopyrightText: 2026 Caleb Cushing
 
 SPDX-License-Identifier: CC-BY-NC-SA-4.0
 -->
 
 > **Status:** 🚧 Draft
+
+> **Implementation status:** The engine compiles the conventional layout
+> below: each subproject at `<dir>/src/main/java`, discovered flat at the
+> root or one container directory deep. A `<modules>` list in
+> `.config/klx/pom.xml` overrides discovery with root-relative paths. The
+> `kalyx.yaml` sections below are Future design.
 
 ## Naming
 

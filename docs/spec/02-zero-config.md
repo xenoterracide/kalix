@@ -1,7 +1,16 @@
 # Zero-Config (or Near Zero) Builds
 
+> Superseded in part by
+> `docs/superpowers/specs/2026-12-02-kalyx-layer-on-jig-design.md`.
+> **Implementation status:** Future design except unlocked compilation. The
+> current build compiles conventional `<subproject>/src/main/java` modules —
+> discovered flat at the root or one container level deep, or declared by
+> `<modules>` in `.config/klx/pom.xml` — and needs that pom, but no lock.
+> The `klx` commands, YAML configuration, packaging, and containers below are
+> unimplemented.
+
 <!--
-SPDX-FileCopyrightText: Copyright © 2026 Caleb Cushing
+SPDX-FileCopyrightText: 2026 Caleb Cushing
 
 SPDX-License-Identifier: CC-BY-NC-SA-4.0
 -->

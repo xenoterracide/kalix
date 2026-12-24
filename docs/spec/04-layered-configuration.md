@@ -1,7 +1,7 @@
 # Layered Configuration
 
 <!--
-SPDX-FileCopyrightText: Copyright © 2026 Caleb Cushing
+SPDX-FileCopyrightText: 2026 Caleb Cushing
 
 SPDX-License-Identifier: CC-BY-NC-SA-4.0
 -->
@@ -187,7 +187,7 @@ git subtree pull --prefix=.config/kalyx/10-company company-kalyx-configs main
 
 ## Lock Files
 
-Lock files (`kalyx.lock`) are always at project root and represent the resolved state. They are not layered - they capture the concrete result of the merge.
+The lock (`.local/share/klx/kalyx.lock`) represents the resolved state. It is not layered - it captures the concrete result of the merge.
 
 ## Questions
 

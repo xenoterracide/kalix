@@ -1,11 +1,13 @@
-// SPDX-FileCopyrightText: Copyright © 2026 Caleb Cushing
+// SPDX-FileCopyrightText: 2026 Caleb Cushing
 //
 // SPDX-License-Identifier: PolyForm-Small-Business-1.0.0 OR PolyForm-Noncommercial-1.0.0
+
+import org.jspecify.annotations.NullMarked;
 
 /**
  * Kalyx configuration module.
  */
-module com.xenoterracide.kalyx.config {
+@NullMarked module com.xenoterracide.kalyx.config {
   requires static org.jspecify;
 
   exports com.xenoterracide.kalyx.config;

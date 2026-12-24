@@ -78,9 +78,10 @@ instead of replacing them with parallel implementations.
 - No implicit production compilation from `run test`.
 - No stale-lock detector or `run lock --check` in this stack.
 - No automatic resolver retry or resume.
-- No packaging, migration, hooks, `add`, `fetch`, or layering. The one
-  wrapper exception: PR2's `klx` repo script, a bridge that retires when
-  the `run` shim lands — not a wrapper deliverable.
+- No packaging, wrappers, migration, hooks, `add`, `fetch`, or layering.
+  The one exemption: PR2's temporary `klx` repo script, a bridge that
+  retires when the `run` shim lands; the consumer-ready wrapper stays
+  out of this stack.
 - No rewrite of dated design records to describe intermediate PR states.
 
 ## Anti-goals

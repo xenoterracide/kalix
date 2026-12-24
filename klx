@@ -1,0 +1,46 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Caleb Cushing
+#
+# SPDX-License-Identifier: PolyForm-Small-Business-1.0.0 OR PolyForm-Noncommercial-1.0.0
+
+# Kalyx's runnable face until the run shim lands: assembles the module
+# path from this repository's reactor output and execs the cli module.
+# Build first: ./mvnw package
+
+set -eu
+
+repo=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+
+cli=''
+engine=''
+for jar in "$repo"/module/cli/target/kalyx-cli-*.jar; do
+  [ -f "$jar" ] || continue
+  case $jar in
+    *-sources.jar | *-tests.jar) ;;
+    *) cli=$jar ;;
+  esac
+done
+for jar in "$repo"/module/engine/target/kalyx-engine-*.jar; do
+  [ -f "$jar" ] || continue
+  case $jar in
+    *-sources.jar | *-tests.jar) ;;
+    *) engine=$jar ;;
+  esac
+done
+
+if [ -z "$cli" ] || [ -z "$engine" ]; then
+  echo "klx: no reactor output under $repo/module/*/target" >&2
+  echo "klx: build first: ./mvnw -B -q --no-transfer-progress package" >&2
+  exit 1
+fi
+
+classpath=$repo/module/cli/target/classpath.txt
+if [ ! -f "$classpath" ] ||
+  [ -n "$(find "$repo/pom.xml" "$repo/module" -name pom.xml -newer "$classpath" -print -quit 2>/dev/null)" ]; then
+  (cd "$repo" && ./mvnw -B -q --no-transfer-progress -pl module/cli dependency:build-classpath -Dmdep.outputFile="$classpath")
+fi
+
+deps=$(tr ':' '\n' <"$classpath" | grep -vE '/module/|kalyx-' | paste -sd: -)
+
+exec java --module-path "$cli:$engine:$deps" \
+  --module com.xenoterracide.kalyx.cli/com.xenoterracide.kalyx.cli.Main "$@"

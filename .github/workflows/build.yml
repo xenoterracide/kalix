@@ -55,19 +55,16 @@ jobs:
       - uses: actions/checkout@v7.0.1
       - *java
       - run: >-
-          ./mvnw package --batch-mode --fail-at-end -DskipTests dependency:build-classpath
-          -Dmdep.outputFile=target/classpath.txt --projects module/cli --also-make
+          ./mvnw package --batch-mode --fail-at-end -DskipTests --projects module/cli --also-make
         env:
           GH_USERNAME: ${{ github.actor }}
           GH_TOKEN: ${{ github.token }}
-      - name: execute the run binary directly
+      - name: execute the run binary through the klx wrapper
         run: |
-          cli="$(ls module/cli/target/kalyx-cli-*.jar | grep -vE -- '-(sources|tests)\.jar')"
-          engine="$(ls module/engine/target/kalyx-engine-*.jar | grep -vE -- '-(sources|tests)\.jar')"
-          deps="$(tr ':' '\n' < module/cli/target/classpath.txt | grep -vE '/module/|kalyx-' | paste -sd:)"
-          path="$cli:$engine:$deps"
-          main="com.xenoterracide.kalyx.cli/com.xenoterracide.kalyx.cli.Main"
-          version="$(java --module-path "$path" --module "$main" --version)"
+          version="$(./klx --version)"
           echo "$version"
           grep -Eq '[0-9]+\.[0-9]+\.[0-9]+' <<<"$version"
-          java --module-path "$path" --module "$main" --help 2>&1 | grep -q 'Usage:'
+          ./klx --help 2>&1 | grep -q 'Usage:'
+        env:
+          GH_USERNAME: ${{ github.actor }}
+          GH_TOKEN: ${{ github.token }}

@@ -193,6 +193,10 @@ Development Maven commands retain an OS-level timeout.
 
 ### PR2: unlocked `run test`
 
+**2026-12-24 amendment:** PR2 becomes the dogfooding PR: reorganize this
+repository's own layout for the build and add the `.config/klx/pom.xml`
+configuration it needs, with no new code. Unlocked `run test` follows it.
+
 Base: PR1. Branch: `split/02-unlocked-test`.
 
 Deliver:

@@ -38,10 +38,9 @@ Everything build prints goes to standard error. Success is silent.
 
 ### `run build`
 
-`ResolutionPlan` reads `<project-root>/.config/klx/pom.xml`, maps
-`Bom.pins(jig)`, and passes the result to `Resolver.resolve`. One
-try-with-resources in `BuildVerb` owns and closes the returned `Resolution`.
-Build resolves the BOM once per invocation.
+`ResolutionPlan.plan` reads `<project-root>/.config/klx/pom.xml` and returns
+the BOM beside its open `Resolution`. One try-with-resources in `BuildVerb`
+owns and closes the plan. Build resolves the BOM once per invocation.
 
 A cold cache may download artifacts. Build never creates
 `.local/share/klx/kalyx.lock` and ignores a legacy project-root `kalyx.lock`.
@@ -52,7 +51,14 @@ SHA-256 hashes. Strict lock verification and `run test` remain Future.
 jig's non-exported classes. The observed cold parallel-resolution deadlock
 is accepted until the bounded resolver worker (Future) owns the risk.
 
-Each module compiles by direct source listing into `out/<module>/classes`.
+The workspace takes its subprojects from the BOM pom's `<modules>` —
+root-relative paths, the Maven idiom — or, when the pom declares none,
+discovers the conventional layout: every root-level directory with
+`src/main/java` sources, plus one container level deeper. A declared
+subproject without sources fails the build.
+
+Each subproject compiles by direct source listing into
+`out/<subproject>/classes`, keyed by its root-relative path.
 Compilation writes to a sibling staging directory. Failure removes staging and
 preserves the last-good destination. Success replaces the whole destination,
 so classes from deleted sources do not survive. Replacement is the commit

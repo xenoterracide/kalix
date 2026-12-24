@@ -244,6 +244,12 @@ assemble` ride jig.
   07, 14 shrink to policy, lock semantics, and scopes; 10, 11, 12
   narrow — jig owns resolution, compile, publish, and assembly; suites
   and containers stay ours; 11 rewrites around the `run` binary.
+- 2026-12-24: the invented `src/<module>/main/java` layout is dead. A
+  subproject is `<dir>/src/main/java`, flat at the root or one
+  container level deep, and `.config/klx/pom.xml` may declare
+  `<modules>` — root-relative paths — to override discovery. Spec 05's
+  conventional examples stand; output keys are the subproject's
+  root-relative path, so nested subprojects cannot collide.
 
 ## Left to the builder
 

@@ -13,12 +13,12 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 /**
- * The build verb's engine: it resolves the project's BOM and compiles every module.
+ * The project builder: it resolves the project's BOM and compiles its workspace.
  *
  * <p>An instance is one invocation: the input is immutable from construction, and every failure
  * is a {@link RuntimeException} for the one CLI boundary to report.</p>
  */
-final class BuildVerb {
+final class ProjectBuilder {
 
   private final Logger log = LogManager.getLogger(this.getClass());
 
@@ -27,12 +27,12 @@ final class BuildVerb {
   private final JigTool jig;
 
   /**
-   * Binds the verb to a project root and jig.
+   * Binds the builder to a project root and jig.
    *
-   * @param root the project root, the verb's one input
+   * @param root the project root, the builder's one input
    * @param jig the engine's jig tool
    */
-  BuildVerb(Path root, JigTool jig) {
+  ProjectBuilder(Path root, JigTool jig) {
     this.root = Objects.requireNonNull(root, "root").toAbsolutePath().normalize();
     this.jig = Objects.requireNonNull(jig, "jig");
   }
@@ -49,7 +49,7 @@ final class BuildVerb {
   void execute() {
     this.log.info("building {}", this.root);
     try (var plan = new ResolutionPlan(this.jig).plan(this.root)) {
-      new Workspace(this.root, plan.bom().modules()).compileAll(plan.resolution());
+      new Workspace(this.root, plan.bom().subprojects()).compileAll(plan.resolution());
     }
   }
 }

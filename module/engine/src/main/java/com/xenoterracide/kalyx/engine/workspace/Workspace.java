@@ -164,7 +164,7 @@ public final class Workspace {
       var compiled = new ArrayList<Path>();
       for (var module : compileOrder(this.read(List.of(), "build"))) {
         var sources = Objects.requireNonNull(sourcesByDir.get(module.dir()), "no sources for " + module.dir());
-        this.compileModule(new ModuleCompile(module, sources), compiled, resolution);
+        this.compileModule(new ModuleSources(module, sources), compiled, resolution);
         compiled.add(this.classesDir(module.dir()));
       }
     } catch (IOException e) {
@@ -197,7 +197,7 @@ public final class Workspace {
     if (!Files.isRegularFile(descriptor)) {
       return;
     }
-    var facts = DescriptorCompiler.scan(descriptor);
+    var facts = DescriptorScanner.scan(descriptor);
     // two directories declaring one module would collide at the compile's module keys
     if (!seen.add(facts.module())) {
       throw new IllegalStateException("two source directories declare module " + facts.module());
@@ -266,15 +266,19 @@ public final class Workspace {
     return List.copyOf(sources);
   }
 
-  private void compileModule(ModuleCompile compile, List<Path> siblings, Resolution resolution) throws IOException {
-    var module = compile.module();
+  private void compileModule(
+    ModuleSources moduleSources,
+    List<Path> siblings,
+    Resolution resolution
+  ) throws IOException {
+    var module = moduleSources.module();
     var output = this.classesDir(module.dir());
     try (var staged = StagedCompileOutput.beside(output)) {
       var args = new ArrayList<String>(resolution.externalArgs());
       appendModulePath(args, resolution, siblings);
       args.add(OUTPUT_OPTION);
       args.add(staged.directory().toString());
-      compile.sources().forEach(source -> args.add(source.toString()));
+      moduleSources.sources().forEach(source -> args.add(source.toString()));
       Javac.locate().run(args, "build compile");
       staged.commit();
     }

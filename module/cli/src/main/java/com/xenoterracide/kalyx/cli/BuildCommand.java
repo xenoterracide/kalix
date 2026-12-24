@@ -27,7 +27,7 @@ final class BuildCommand implements Callable<Integer> {
   private @Nullable Path projectRoot;
 
   /**
-   * Runs the build verb's core.
+   * Runs the project builder.
    *
    * @return the exit status: {@link ExitCode#OK}'s value when every module compiled; a failure
    *         is a {@link RuntimeException} for the one CLI boundary handler to report
@@ -35,7 +35,7 @@ final class BuildCommand implements Callable<Integer> {
   @Override
   public Integer call() {
     var root = Objects.requireNonNull(this.projectRoot, "projectRoot");
-    new BuildVerb(root, JigTool.locate()).execute();
+    new ProjectBuilder(root, JigTool.locate()).execute();
     return ExitCode.OK.value();
   }
 }

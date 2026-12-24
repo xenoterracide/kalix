@@ -13,16 +13,16 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-class BomTest {
+class ProjectPomTest {
 
   @TempDir
   private Path tempDir;
 
   @Test
   void readReturnsExactlyTheManagedConstraints() throws Exception {
-    var pom = Path.of(BomTest.class.getResource("/bom/pom.xml").toURI());
+    var pom = Path.of(ProjectPomTest.class.getResource("/bom/pom.xml").toURI());
 
-    assertThat(Bom.read(pom).constraints()).containsExactly(
+    assertThat(ProjectPom.read(pom).constraints()).containsExactly(
       new BomConstraint("org.apache.commons", "commons-lang3", "3.18.0"),
       new BomConstraint("org.junit.jupiter", "junit-jupiter", "6.1.3"),
       new BomConstraint("org.junit.platform", "junit-platform-console", "6.1.3")
@@ -31,16 +31,16 @@ class BomTest {
 
   @Test
   void readReturnsTheDeclaredSubprojects() throws Exception {
-    var pom = Path.of(BomTest.class.getResource("/bom/pom.xml").toURI());
+    var pom = Path.of(ProjectPomTest.class.getResource("/bom/pom.xml").toURI());
 
-    assertThat(Bom.read(pom).modules()).containsExactly("api", "service", "util");
+    assertThat(ProjectPom.read(pom).subprojects()).containsExactly("api", "service", "util");
   }
 
   @Test
   void readReturnsNoSubprojectsWhenThePomDeclaresNone() throws Exception {
     var pom = writeManagedVersion("3.17.0");
 
-    assertThat(Bom.read(pom).modules()).isEmpty();
+    assertThat(ProjectPom.read(pom).subprojects()).isEmpty();
   }
 
   @Test
@@ -62,7 +62,7 @@ class BomTest {
       """
     );
 
-    assertThat(Bom.read(pom).constraints()).isEmpty();
+    assertThat(ProjectPom.read(pom).constraints()).isEmpty();
   }
 
   @Test
@@ -70,7 +70,7 @@ class BomTest {
     var pom = this.tempDir.resolve("pom.xml");
     Files.writeString(pom, "{ not xml");
 
-    assertThatThrownBy(() -> Bom.read(pom).constraints())
+    assertThatThrownBy(() -> ProjectPom.read(pom).constraints())
       .isInstanceOf(IllegalArgumentException.class)
       .hasMessageContaining(pom.toString());
   }
@@ -95,7 +95,7 @@ class BomTest {
       """
     );
 
-    assertThatThrownBy(() -> Bom.read(pom).constraints())
+    assertThatThrownBy(() -> ProjectPom.read(pom).constraints())
       .isInstanceOf(IllegalArgumentException.class)
       .hasMessageContaining(pom.toString())
       .hasMessageContaining("commons-lang3");
@@ -105,7 +105,7 @@ class BomTest {
   void readRejectsABoundedVersionRangeBeforeResolution() throws Exception {
     var pom = writeManagedVersion("[1.0,2.0)");
 
-    assertThatThrownBy(() -> Bom.read(pom))
+    assertThatThrownBy(() -> ProjectPom.read(pom))
       .isInstanceOf(IllegalArgumentException.class)
       .hasMessage("managed entry org.apache.commons:commons-lang3 in " + pom + " has a non-exact <version>: [1.0,2.0)");
   }
@@ -114,7 +114,7 @@ class BomTest {
   void readRejectsAnOpenVersionRangeBeforeResolution() throws Exception {
     var pom = writeManagedVersion("[1.0,)");
 
-    assertThatThrownBy(() -> Bom.read(pom))
+    assertThatThrownBy(() -> ProjectPom.read(pom))
       .isInstanceOf(IllegalArgumentException.class)
       .hasMessage("managed entry org.apache.commons:commons-lang3 in " + pom + " has a non-exact <version>: [1.0,)");
   }
@@ -153,7 +153,7 @@ class BomTest {
   void readReturnsAHyphenatedXQualifierAsALiteralConstraint() throws Exception {
     var pom = writeManagedVersion("1.0.0-x");
 
-    assertThat(Bom.read(pom).constraints()).containsExactly(
+    assertThat(ProjectPom.read(pom).constraints()).containsExactly(
       new BomConstraint("org.apache.commons", "commons-lang3", "1.0.0-x")
     );
   }
@@ -162,7 +162,7 @@ class BomTest {
   void readRejectsABlankVersion() throws Exception {
     var pom = writeManagedVersion("   ");
 
-    assertThatThrownBy(() -> Bom.read(pom))
+    assertThatThrownBy(() -> ProjectPom.read(pom))
       .isInstanceOf(IllegalArgumentException.class)
       .hasMessage("managed entry org.apache.commons:commons-lang3 in " + pom + " has no <version>");
   }
@@ -171,7 +171,7 @@ class BomTest {
   void readFailsNamingTheFileWhenMissing() {
     var pom = this.tempDir.resolve("pom.xml");
 
-    assertThatThrownBy(() -> Bom.read(pom).constraints())
+    assertThatThrownBy(() -> ProjectPom.read(pom).constraints())
       .isInstanceOf(IllegalArgumentException.class)
       .hasMessageContaining(pom.toString());
   }
@@ -179,7 +179,7 @@ class BomTest {
   private void assertReadRejectsNonExactVersion(String version) throws Exception {
     var pom = writeManagedVersion(version);
 
-    assertThatThrownBy(() -> Bom.read(pom))
+    assertThatThrownBy(() -> ProjectPom.read(pom))
       .isInstanceOf(IllegalArgumentException.class)
       .hasMessage(
         "managed entry org.apache.commons:commons-lang3 in " + pom + " has a non-exact <version>: " + version

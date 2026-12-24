@@ -21,7 +21,7 @@ import org.apache.maven.model.io.xpp3.MavenXpp3Reader;
 import org.codehaus.plexus.util.xml.pull.XmlPullParserException;
 
 /** A pom.xml's {@code dependencyManagement} constraints and declared subprojects. */
-public final class Bom {
+public final class ProjectPom {
 
   private static final String GAV_SEPARATOR = ":";
 
@@ -29,31 +29,31 @@ public final class Bom {
 
   private final List<BomConstraint> constraints;
 
-  private final List<String> modules;
+  private final List<String> subprojects;
 
-  private Bom(List<BomConstraint> constraints, List<String> modules) {
+  private ProjectPom(List<BomConstraint> constraints, List<String> subprojects) {
     this.constraints = List.copyOf(constraints);
-    this.modules = List.copyOf(modules);
+    this.subprojects = List.copyOf(subprojects);
   }
 
   /**
    * Reads every managed entry of the pom.xml as a constraint, and its declared subprojects.
    *
    * @param pomXml the BOM pom.xml to read
-   * @return the BOM: empty constraints when the file has no {@code dependencyManagement} section,
-   *         empty modules when it declares no {@code <modules>}
+   * @return the project pom: empty constraints when the file has no {@code dependencyManagement}
+   *         section, empty subprojects when it declares no {@code <modules>}
    * @throws IllegalArgumentException if the file is missing or malformed, or a managed entry
    *         has no {@code <version>} or has a non-literal version
    */
-  public static Bom read(Path pomXml) {
+  public static ProjectPom read(Path pomXml) {
     Objects.requireNonNull(pomXml, "pomXml");
     try (Reader reader = Files.newBufferedReader(pomXml, StandardCharsets.UTF_8)) {
       var model = new MavenXpp3Reader().read(reader);
       var management = model.getDependencyManagement();
       if (management == null) {
-        return new Bom(List.of(), model.getModules());
+        return new ProjectPom(List.of(), model.getModules());
       }
-      return new Bom(
+      return new ProjectPom(
         management
           .getDependencies()
           .stream()
@@ -98,8 +98,8 @@ public final class Bom {
    * @return the {@code <modules>} entries, root-relative directories, empty when the pom declares
    *         none
    */
-  public List<String> modules() {
-    return this.modules;
+  public List<String> subprojects() {
+    return this.subprojects;
   }
 
   /**

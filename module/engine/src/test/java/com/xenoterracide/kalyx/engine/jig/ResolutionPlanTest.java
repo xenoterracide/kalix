@@ -102,7 +102,7 @@ class ResolutionPlanTest {
       assertThat(plan.bom().constraints()).containsExactly(
         new BomConstraint("org.apache.commons", "commons-lang3", "3.18.0")
       );
-      assertThat(plan.bom().modules()).isEmpty();
+      assertThat(plan.bom().subprojects()).isEmpty();
       assertThat(plan.resolution().modulePath()).containsExactly(jar);
       assertThat(argfile.get()).exists();
     }

@@ -13,23 +13,12 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 /** Compiles the workspace's module descriptors, stubbing requires observable nowhere. */
 final class DescriptorCompiler {
-
-  private static final Pattern MODULE_DECLARATION = Pattern.compile("\\b(?:open\\s+)?module\\s+([\\w.]+)");
-
-  private static final Pattern REQUIRES_DIRECTIVE = Pattern.compile(
-    "\\brequires\\s+(?:static\\s+|transitive\\s+)*([\\w.]+)\\s*;"
-  );
-
-  private static final Pattern NON_CODE = Pattern.compile(
-    "//[^\n]*|(?s)/\\*.*?\\*/|\"\"\"(?s:(?:[^\\\\]|\\\\.)*?)\"\"\"|\"(?:[^\"\\\\\n]|\\\\.)*\""
-  );
 
   private static final String MODULE_INFO = "module-info.java";
 
@@ -42,32 +31,6 @@ final class DescriptorCompiler {
   private static final Logger LOG = LogManager.getLogger(DescriptorCompiler.class);
 
   private DescriptorCompiler() {}
-
-  static ModuleFacts scan(Path source) throws IOException {
-    var text = stripCommentsAndLiterals(Files.readString(source));
-    var declaration = MODULE_DECLARATION.matcher(text);
-    if (!declaration.find()) {
-      throw new IllegalStateException("no module declaration in " + source);
-    }
-    var requires = new LinkedHashSet<String>();
-    var directive = REQUIRES_DIRECTIVE.matcher(text);
-    while (directive.find()) {
-      requires.add(directive.group(1));
-    }
-    return new ModuleFacts(declaration.group(1), List.copyOf(requires));
-  }
-
-  // literal contents are not declarations: an annotation value such as
-  // @Deprecated(since = "module not.real") must never feed the scan
-  private static String stripCommentsAndLiterals(String source) {
-    var cleaned = new StringBuilder(source.length());
-    var matcher = NON_CODE.matcher(source);
-    while (matcher.find()) {
-      matcher.appendReplacement(cleaned, " ");
-    }
-    matcher.appendTail(cleaned);
-    return cleaned.toString();
-  }
 
   static Set<String> unobservableRequires(List<WorkspaceModule> sources, List<Path> externalJars) {
     var observable = new LinkedHashSet<String>();

@@ -9,19 +9,19 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * One workspace module and its sources, the unit a build compile runs.
+ * A workspace module and the sources its compile runs.
  *
  * @param module the module to compile
  * @param sources the module's production sources, descriptor first
  */
-record ModuleCompile(WorkspaceModule module, List<Path> sources) {
+record ModuleSources(WorkspaceModule module, List<Path> sources) {
   /**
    * Validates the components.
    *
    * @param module the module to compile
    * @param sources the module's production sources, descriptor first
    */
-  ModuleCompile {
+  ModuleSources {
     Objects.requireNonNull(module, "module");
     Objects.requireNonNull(sources, "sources");
   }

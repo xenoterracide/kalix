@@ -7,38 +7,23 @@ package com.xenoterracide.kalyx.engine.workspace;
 import com.xenoterracide.kalyx.engine.internal.FileTools;
 import com.xenoterracide.kalyx.engine.internal.StagedCompileOutput;
 import com.xenoterracide.kalyx.engine.jig.Resolution;
-import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.module.ModuleDescriptor;
-import java.lang.module.ModuleFinder;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.regex.Pattern;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 /** A project's workspace modules, their descriptors, and their compiled output. */
 public final class Workspace {
-
-  private static final Pattern MODULE_DECLARATION = Pattern.compile("\\b(?:open\\s+)?module\\s+([\\w.]+)");
-
-  private static final Pattern REQUIRES_DIRECTIVE = Pattern.compile(
-    "\\brequires\\s+(?:static\\s+|transitive\\s+)*([\\w.]+)\\s*;"
-  );
-
-  private static final Pattern NON_CODE = Pattern.compile(
-    "//[^\n]*|(?s)/\\*.*?\\*/|\"\"\"(?s:(?:[^\\\\]|\\\\.)*?)\"\"\"|\"(?:[^\"\\\\\n]|\\\\.)*\""
-  );
 
   private static final String MODULE_SOURCES = "src/main/java";
 
@@ -158,10 +143,7 @@ public final class Workspace {
    * @throws IllegalStateException naming a requires cycle's module chain
    */
   static List<WorkspaceModule> compileOrder(List<WorkspaceModule> modules) {
-    var order = new DependencyOrder();
-    modules.forEach(module -> order.byModule.put(module.facts().module(), module));
-    modules.forEach(order::visit);
-    return List.copyOf(order.ordered);
+    return DependencyOrder.sort(modules);
   }
 
   /**
@@ -318,157 +300,5 @@ public final class Workspace {
     } catch (IOException | UncheckedIOException e) {
       this.log.warn("could not delete the descriptor workspace {}", workspace, e);
     }
-  }
-
-  private static final class DescriptorCompiler {
-
-    private static final Logger LOG = LogManager.getLogger(DescriptorCompiler.class);
-
-    private static final String STUB_SOURCES = "src";
-
-    private DescriptorCompiler() {}
-
-    private static ModuleFacts scan(Path source) throws IOException {
-      var text = stripCommentsAndLiterals(Files.readString(source));
-      var declaration = MODULE_DECLARATION.matcher(text);
-      if (!declaration.find()) {
-        throw new IllegalStateException("no module declaration in " + source);
-      }
-      var requires = new LinkedHashSet<String>();
-      var directive = REQUIRES_DIRECTIVE.matcher(text);
-      while (directive.find()) {
-        requires.add(directive.group(1));
-      }
-      return new ModuleFacts(declaration.group(1), List.copyOf(requires));
-    }
-
-    // literal contents are not declarations: an annotation value such as
-    // @Deprecated(since = "module not.real") must never feed the scan
-    private static String stripCommentsAndLiterals(String source) {
-      var cleaned = new StringBuilder(source.length());
-      var matcher = NON_CODE.matcher(source);
-      while (matcher.find()) {
-        matcher.appendReplacement(cleaned, " ");
-      }
-      matcher.appendTail(cleaned);
-      return cleaned.toString();
-    }
-
-    private static Set<String> unobservableRequires(List<WorkspaceModule> sources, List<Path> externalJars) {
-      var observable = new LinkedHashSet<String>();
-      ModuleFinder.of(externalJars.toArray(Path[]::new))
-        .findAll()
-        .forEach(reference -> observable.add(reference.descriptor().name()));
-      ModuleFinder.ofSystem()
-        .findAll()
-        .forEach(reference -> observable.add(reference.descriptor().name()));
-      sources.forEach(module -> observable.add(module.facts().module()));
-      var missing = new LinkedHashSet<String>();
-      sources.forEach(module ->
-        module
-          .facts()
-          .requires()
-          .forEach(required -> {
-            if (!observable.contains(required)) {
-              missing.add(required);
-            }
-          })
-      );
-      return missing;
-    }
-
-    private static List<Path> writeStubs(Set<String> missing, Path stubsRoot) throws IOException {
-      if (missing.isEmpty()) {
-        return List.of();
-      }
-      LOG.debug("stubbing the unobservable requires {}", missing);
-      var sourceRoot = stubsRoot.resolve(STUB_SOURCES);
-      var sources = new ArrayList<Path>(missing.size());
-      for (var module : missing) {
-        var moduleRoot = sourceRoot.resolve(module);
-        Files.createDirectories(moduleRoot);
-        var source = moduleRoot.resolve(MODULE_INFO);
-        Files.writeString(source, "module " + module + " {\n}\n");
-        sources.add(source);
-      }
-      var args = new ArrayList<String>();
-      args.add("--module-source-path");
-      args.add(sourceRoot.resolve("*").toString());
-      args.add(OUTPUT_OPTION);
-      args.add(stubsRoot.resolve(OUTPUT_DIR).toString());
-      sources.forEach(source -> args.add(source.toString()));
-      Javac.locate().run(args, "descriptor compile");
-      return List.of(stubsRoot.resolve(OUTPUT_DIR));
-    }
-
-    private static List<Path> externalModules(List<Path> externalJars, List<Path> stubs) {
-      var entries = new ArrayList<Path>(externalJars);
-      entries.addAll(stubs);
-      return entries;
-    }
-
-    private static void compileDescriptors(List<WorkspaceModule> scanned, List<Path> externalModules, Path output) {
-      var args = new ArrayList<String>();
-      // the per-module form keys each descriptor's source root by the module it declares, so the
-      // compile never validates a declaration against the workspace's own directory names
-      scanned.forEach(module -> {
-        args.add("--module-source-path");
-        args.add(module.facts().module() + "=" + module.sourceRoot());
-      });
-      if (!externalModules.isEmpty()) {
-        args.add("--module-path");
-        args.add(String.join(File.pathSeparator, externalModules.stream().map(Path::toString).toList()));
-      }
-      args.add(OUTPUT_OPTION);
-      args.add(output.toString());
-      scanned.forEach(module -> args.add(module.descriptor().toString()));
-      Javac.locate().run(args, "descriptor compile");
-    }
-  }
-
-  private static final class DependencyOrder {
-
-    private final Map<String, WorkspaceModule> byModule = new HashMap<>();
-
-    private final List<WorkspaceModule> ordered = new ArrayList<>();
-
-    private final Set<String> done = new HashSet<>();
-
-    private final Set<String> chain = new LinkedHashSet<>();
-
-    private void visit(WorkspaceModule module) {
-      var name = module.facts().module();
-      if (this.done.contains(name)) {
-        return;
-      }
-      if (this.chain.contains(name)) {
-        var cycle = String.join(" -> ", this.chain) + " -> " + name;
-        throw new IllegalStateException("requires cycle in the workspace: " + cycle);
-      }
-      this.chain.add(name);
-      module
-        .facts()
-        .requires()
-        .forEach(required -> {
-          var dependency = this.byModule.get(required);
-          if (dependency != null) {
-            this.visit(dependency);
-          }
-        });
-      this.chain.remove(name);
-      this.done.add(name);
-      this.ordered.add(module);
-    }
-  }
-
-  /** Best-effort deletion of a workspace tree the engine no longer needs. */
-  interface CleanupOperations {
-    /**
-     * Deletes a directory and everything under it, children first.
-     *
-     * @param root the directory tree to delete
-     * @throws IOException when the walk or any delete fails
-     */
-    void deleteRecursively(Path root) throws IOException;
   }
 }

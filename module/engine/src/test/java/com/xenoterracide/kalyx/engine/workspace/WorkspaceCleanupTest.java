@@ -69,7 +69,7 @@ class WorkspaceCleanupTest {
     return this.tempDir;
   }
 
-  private static final class CleanupFailure implements Workspace.CleanupOperations {
+  private static final class CleanupFailure implements CleanupOperations {
 
     private final IOException failure;
 
@@ -83,7 +83,7 @@ class WorkspaceCleanupTest {
     }
   }
 
-  private static final class UncheckedCleanupFailure implements Workspace.CleanupOperations {
+  private static final class UncheckedCleanupFailure implements CleanupOperations {
 
     private final UncheckedIOException failure;
 

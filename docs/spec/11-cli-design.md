@@ -21,8 +21,9 @@ stays independent. No lock module exists.
 ### The parser is picocli
 
 The shipped grammar is `run build <project-root>`. Only `build` is registered.
-It has no options, `--help`, or `--version`. Unknown verbs, including `lock` and
-`test`, produce usage exit 2.
+The root also accepts picocli's standard `--help` and `--version`, which print
+to standard output and exit 0. Unknown verbs, including `lock` and `test`,
+produce usage exit 2.
 
 A verb failure prints a diagnostic starting with `kalyx: ` and exits 1.
 Compiler output may follow that line. A grammar violation prints picocli usage
@@ -31,9 +32,9 @@ and exits 2. Exit codes are 0 for success, 1 for failure, and 2 for usage. Code
 
 ### One verb per invocation
 
-Every invocation runs one verb with one project root. There is no task chaining
-or per-module selection. Everything build prints goes to standard error.
-Success is silent.
+Every invocation is the standard `--help` or `--version` option, or one verb
+with one project root. There is no task chaining or per-module selection.
+Everything build prints goes to standard error. Success is silent.
 
 ### `run build`
 

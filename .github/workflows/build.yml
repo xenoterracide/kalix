@@ -64,7 +64,7 @@ jobs:
         run: |
           cli="$(ls module/cli/target/kalyx-cli-*.jar | grep -vE -- '-(sources|tests)\.jar')"
           engine="$(ls module/engine/target/kalyx-engine-*.jar | grep -vE -- '-(sources|tests)\.jar')"
-          deps="$(tr ':' '\n' < module/cli/target/classpath.txt | grep -v '/module/' | paste -sd:)"
+          deps="$(tr ':' '\n' < module/cli/target/classpath.txt | grep -vE '/module/|kalyx-' | paste -sd:)"
           path="$cli:$engine:$deps"
           main="com.xenoterracide.kalyx.cli/com.xenoterracide.kalyx.cli.Main"
           version="$(java --module-path "$path" --module "$main" --version)"

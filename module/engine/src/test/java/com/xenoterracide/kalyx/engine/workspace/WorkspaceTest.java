@@ -477,6 +477,26 @@ class WorkspaceTest {
   }
 
   @Test
+  void scanDirsRejectsADeclaredSubprojectOutsideTheRoot(@TempDir Path outside) throws IOException {
+    writeModuleTo(outside, "com.example.outside", "java.logging");
+    var entry = this.tempDir.relativize(outside.resolve("com.example.outside")).toString();
+
+    assertThatThrownBy(() -> new Workspace(this.tempDir, List.of(entry)).scanDirs("scan"))
+      .isInstanceOf(IllegalStateException.class)
+      .hasMessage("declared subproject " + entry + " is not root-relative");
+  }
+
+  @Test
+  void scanDirsRejectsAnAbsoluteDeclaredSubproject(@TempDir Path outside) throws IOException {
+    writeModuleTo(outside, "com.example.outside", "java.logging");
+    var entry = outside.resolve("com.example.outside").toString();
+
+    assertThatThrownBy(() -> new Workspace(this.tempDir, List.of(entry)).scanDirs("scan"))
+      .isInstanceOf(IllegalStateException.class)
+      .hasMessage("declared subproject " + entry + " is not root-relative");
+  }
+
+  @Test
   void pathsUseTheNormalizedProjectRoot() {
     var root = this.tempDir.resolve("project");
     var workspace = new Workspace(this.tempDir.resolve("project/../project"));

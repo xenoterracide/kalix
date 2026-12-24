@@ -33,7 +33,8 @@ final class Subprojects {
    * @param context the operation named when no workspace modules exist
    * @return the subproject directories, sorted
    * @throws IOException when the project root cannot be walked
-   * @throws IllegalStateException when none exist, or a declared subproject lacks sources
+   * @throws IllegalStateException when none exist, a declared subproject is not
+   *         root-relative, or a declared subproject lacks sources
    */
   List<Path> dirs(String context) throws IOException {
     return this.declared.isEmpty() ? this.discover(context) : this.declaredDirs();
@@ -43,6 +44,10 @@ final class Subprojects {
     var dirs = new ArrayList<Path>(this.declared.size());
     for (var entry : this.declared) {
       var dir = this.root.resolve(entry).normalize();
+      // an entry that escapes the root would compile and write classes outside the project
+      if (!dir.startsWith(this.root)) {
+        throw new IllegalStateException("declared subproject " + entry + " is not root-relative");
+      }
       if (!hasDescriptor(dir)) {
         throw new IllegalStateException(
           "declared subproject " + entry + " has no module-info.java under " + MODULE_SOURCES

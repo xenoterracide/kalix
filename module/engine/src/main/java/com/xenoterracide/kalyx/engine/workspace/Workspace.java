@@ -142,8 +142,8 @@ public final class Workspace {
    * @param context the operation named when no workspace modules exist
    * @return the sorted root-relative subproject paths
    * @throws IOException when the project root cannot be walked
-   * @throws IllegalStateException when the workspace holds no modules, or a declared subproject
-   *         lacks sources
+   * @throws IllegalStateException when the workspace holds no modules, a declared subproject is
+   *         not root-relative, or a declared subproject lacks sources
    */
   public List<String> scanDirs(String context) throws IOException {
     Objects.requireNonNull(context, "context");

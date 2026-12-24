@@ -44,8 +44,9 @@ final class Subprojects {
     var dirs = new ArrayList<Path>(this.declared.size());
     for (var entry : this.declared) {
       var dir = this.root.resolve(entry).normalize();
-      // an entry that escapes the root would compile and write classes outside the project
-      if (!dir.startsWith(this.root)) {
+      // root-relative form is the contract: an absolute entry, even inside the root,
+      // names any directory on disk, and an escaping entry writes outside the project
+      if (Path.of(entry).isAbsolute() || !dir.startsWith(this.root)) {
         throw new IllegalStateException("declared subproject " + entry + " is not root-relative");
       }
       if (!hasDescriptor(dir)) {

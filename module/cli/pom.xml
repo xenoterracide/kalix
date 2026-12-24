@@ -83,13 +83,13 @@ SPDX-License-Identifier: CC0-1.0
         <directory>src/main/resources</directory>
         <filtering>true</filtering>
         <includes>
-          <include>kalyx.properties</include>
+          <include>kalyx.version</include>
         </includes>
       </resource>
       <resource>
         <directory>src/main/resources</directory>
         <excludes>
-          <exclude>kalyx.properties</exclude>
+          <exclude>kalyx.version</exclude>
         </excludes>
       </resource>
     </resources>

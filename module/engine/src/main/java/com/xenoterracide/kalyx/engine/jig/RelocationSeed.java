@@ -70,46 +70,36 @@ public final class RelocationSeed {
   }
 
   /**
-   * Writes the relocation record of a pin whose module name the BOM declares, unless the cache
-   * already holds one.
+   * Writes the relocation record of a pin whose module name the BOM declares. A record the cache
+   * already holds for the same pin is left alone; one that relocates the name elsewhere is
+   * rewritten, because the BOM is the authority for the pin's coordinates. The record's
+   * directories are created when absent, so a cache no lookup primed still resolves.
    *
    * @param pin the declared pin
-   * @throws IllegalStateException when jig's location cache does not exist, naming the module and
-   *         the cache; a lookup jig performs creates the cache
-   * @throws UncheckedIOException when the record cannot be written
+   * @throws UncheckedIOException when the record cannot be read or written
    */
   public void write(BomConstraint pin) {
     Objects.requireNonNull(pin, "pin");
     var name = Objects.requireNonNull(pin.moduleName(), "moduleName");
-    var record = this.record(name, pin.version());
-    var pom = record.resolve(name + "-" + pin.version() + ".pom");
-    if (Files.isRegularFile(pom)) {
-      return;
-    }
-    if (!Files.isDirectory(this.locations)) {
-      throw missingCache(name);
-    }
     try {
-      Files.createDirectories(record);
+      var record = this.record(name, pin.version());
+      var pom = record.resolve(name + "-" + pin.version() + ".pom");
       var content = relocationPom(name, pin);
+      if (seeded(pom, content)) {
+        return;
+      }
       // the pom lands last: a partial write must not leave a record the skip-check above trusts
+      Files.createDirectories(record);
       Files.writeString(record.resolve("_remote.repositories"), repositoryMarker(pom));
       Files.writeString(pom.resolveSibling(pom.getFileName() + ".sha1"), sha1(content));
       Files.writeString(pom, content);
     } catch (IOException e) {
-      throw new UncheckedIOException("could not write the relocation record of " + name, e);
+      throw new UncheckedIOException("could not update the relocation record of " + name, e);
     }
   }
 
-  private IllegalStateException missingCache(String name) {
-    var message =
-      "jig's location cache " +
-      this.locations +
-      " does not exist; module " +
-      name +
-      " needs a record, and jig creates the cache on its first lookup; an entry without " +
-      "<classifier> primes it";
-    return new IllegalStateException(message);
+  private static boolean seeded(Path pom, String content) throws IOException {
+    return Files.isRegularFile(pom) && content.equals(Files.readString(pom));
   }
 
   private static String relocationPom(String name, BomConstraint pin) {

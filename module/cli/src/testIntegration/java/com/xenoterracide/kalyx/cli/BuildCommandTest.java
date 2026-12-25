@@ -87,6 +87,19 @@ class BuildCommandTest {
   }
 
   @Test
+  void buildResolvesADeclaredOnlyBomOnAColdCache() throws IOException, InterruptedException {
+    var root = SampleProjects.writeStaxOnlyTo(this.tempDir.resolve("stax-only"));
+    var cache = Files.createDirectory(this.tempDir.resolve("stax-only-cache"));
+
+    var outcome = CliProcess.run(cache, "build", root.toString());
+
+    assertThat(outcome.exit()).as(outcome.output()).isEqualTo(ExitCode.OK.value());
+    assertThat(root.resolve("out/com.example.stax/classes/com/example/stax/Greeter.class")).isRegularFile();
+    assertThat(root.resolve("out/com.example.stax/classes/module-info.class")).isRegularFile();
+    assertThat(root.resolve(CANONICAL_LOCK)).doesNotExist();
+  }
+
+  @Test
   void buildResolvesABomWhosePinsAllComeFromTheRunningImage() throws IOException {
     var root = SampleProjects.writeImageOnlyTo(this.tempDir.resolve("image-only"));
 

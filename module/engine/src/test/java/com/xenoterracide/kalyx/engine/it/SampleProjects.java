@@ -9,8 +9,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Materializes the Canonical, Sibling, Nested, Image-Pinned, Image-Only, and Stax-Pinned Sample
- * Projects the build integration tests use.
+ * Materializes the Canonical, Sibling, Nested, Image-Pinned, Image-Only, Stax-Pinned, and
+ * Stax-Only Sample Projects the build integration tests use.
  */
 public final class SampleProjects {
 
@@ -114,6 +114,28 @@ public final class SampleProjects {
   </project>
   """;
 
+  /** The Stax-Only Sample Project's pom: its only pin the BOM names, so no lookup runs. */
+  private static final String STAX_ONLY_BOM_POM = """
+  <?xml version="1.0" encoding="UTF-8"?>
+  <project xmlns="http://maven.apache.org/POM/4.0.0">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>com.example</groupId>
+    <artifactId>stax-only-parent</artifactId>
+    <version>1.0.0</version>
+    <packaging>pom</packaging>
+    <dependencyManagement>
+      <dependencies>
+        <dependency>
+          <groupId>org.codehaus.woodstox</groupId>
+          <artifactId>stax2-api</artifactId>
+          <version>4.3.0</version>
+          <classifier>org.codehaus.stax2</classifier>
+        </dependency>
+      </dependencies>
+    </dependencyManagement>
+  </project>
+  """;
+
   /** The Image-Only Sample Project's pom: the one pin the BOM names and the image loads. */
   private static final String IMAGE_ONLY_BOM_POM = """
   <?xml version="1.0" encoding="UTF-8"?>
@@ -184,6 +206,12 @@ public final class SampleProjects {
   module com.example.stax {
     requires org.codehaus.stax2;
     requires org.apache.commons.lang3;
+  }
+  """;
+
+  private static final String STAX_ONLY_MODULE_INFO = """
+  module com.example.stax {
+    requires org.codehaus.stax2;
   }
   """;
 
@@ -299,8 +327,7 @@ public final class SampleProjects {
   /**
    * Writes the Stax-Pinned Sample Project's files, without a {@code kalyx.lock}: a module whose
    * pinned dependency the BOM names and jig cannot locate, so the build must seed its relocation.
-   * The BOM also pins commons-lang3, which jig locates; that lookup initializes jig's location
-   * cache before the seed writes.
+   * The BOM also pins commons-lang3, which jig locates, beside the named pin.
    *
    * @param dir the directory the project is written into
    * @return the project root, {@code dir} itself
@@ -314,6 +341,27 @@ public final class SampleProjects {
     var source = module.resolve("com/example/stax");
     Files.createDirectories(source);
     Files.writeString(module.resolve("module-info.java"), STAX_MODULE_INFO);
+    Files.writeString(source.resolve("Greeter.java"), STAX_GREETER);
+    return root;
+  }
+
+  /**
+   * Writes the Stax-Only Sample Project's files, without a {@code kalyx.lock}: a module whose only
+   * pinned dependency the BOM names and jig cannot locate. Every entry declares its name, so no
+   * lookup runs and the seed itself must create jig's location cache.
+   *
+   * @param dir the directory the project is written into
+   * @return the project root, {@code dir} itself
+   * @throws IOException when the files cannot be written
+   */
+  public static Path writeStaxOnlyTo(Path dir) throws IOException {
+    var root = dir.toAbsolutePath().normalize();
+    Files.createDirectories(root.resolve(".config/klx"));
+    Files.writeString(root.resolve(".config/klx/pom.xml"), STAX_ONLY_BOM_POM);
+    var module = root.resolve("com.example.stax/src/main/java");
+    var source = module.resolve("com/example/stax");
+    Files.createDirectories(source);
+    Files.writeString(module.resolve("module-info.java"), STAX_ONLY_MODULE_INFO);
     Files.writeString(source.resolve("Greeter.java"), STAX_GREETER);
     return root;
   }

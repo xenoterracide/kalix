@@ -35,9 +35,9 @@ The unlocked build resolves the `dependencyManagement` of
   JDK module or one linked into a runtime image — fails: the BOM cannot
   pin it.
 - A declared external pin jig cannot locate seeds a relocation POM into
-  jig's location cache before resolution. jig creates that cache on its
-  first lookup, so a cold cache needs at least one pin jig locates;
-  without one, the seed fails naming the cache root.
+  jig's location cache before resolution, creating the cache when no
+  lookup primed it. The BOM owns the pin's coordinates: a record that
+  relocates the name elsewhere is rewritten.
 
 Two entries mapping to one module fail. No lock is read or written.
 

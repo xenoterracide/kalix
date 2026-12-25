@@ -5,7 +5,6 @@
 package com.xenoterracide.kalyx.engine.jig;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -57,34 +56,47 @@ class RelocationSeedTest {
   }
 
   @Test
-  void writeSkipsARecordThatAlreadyExists() throws IOException {
+  void writeSkipsARecordItAlreadySeeded() throws IOException {
+    var locations = Files.createDirectories(this.tempDir.resolve("locations"));
+    var seed = new RelocationSeed(locations);
+    var pin = new BomConstraint("org.codehaus.woodstox", "stax2-api", "4.3.0", "org.codehaus.stax2");
+    seed.write(pin);
+    var record = locations.resolve("org/codehaus/module/org.codehaus.stax2/4.3.0");
+    var marker = record.resolve("_remote.repositories");
+    Files.writeString(marker, "sentinel");
+
+    seed.write(pin);
+
+    assertThat(marker).hasContent("sentinel");
+  }
+
+  @Test
+  void writeRewritesARecordThatRelocatesTheNameElsewhere() throws Exception {
     var locations = Files.createDirectories(this.tempDir.resolve("locations"));
     var record = Files.createDirectories(locations.resolve("org/codehaus/module/org.codehaus.stax2/4.3.0"));
     var pom = record.resolve("org.codehaus.stax2-4.3.0.pom");
-    Files.writeString(pom, "stale");
+    Files.writeString(pom, "<relocation>com.example:legacy-stax</relocation>");
+    Files.writeString(record.resolve("_remote.repositories"), "sentinel");
     var pin = new BomConstraint("org.codehaus.woodstox", "stax2-api", "4.3.0", "org.codehaus.stax2");
 
     new RelocationSeed(locations).write(pin);
 
-    assertThat(pom).hasContent("stale");
-    assertThat(record.resolve("org.codehaus.stax2-4.3.0.pom.sha1")).doesNotExist();
-    assertThat(record.resolve("_remote.repositories")).doesNotExist();
+    assertThat(pom)
+      .content()
+      .contains("<groupId>org.codehaus.woodstox</groupId>")
+      .contains("<artifactId>stax2-api</artifactId>");
+    assertThat(Files.readString(record.resolve("org.codehaus.stax2-4.3.0.pom.sha1"))).isEqualTo(sha1(pom));
+    assertThat(Files.readString(record.resolve("_remote.repositories"))).contains("jig-location=");
   }
 
   @Test
-  void writeFailsNamingTheCacheWhenTheLocationsRootIsMissing() {
-    var seed = new RelocationSeed(this.tempDir.resolve("absent"));
+  void writeCreatesTheLocationsRootWhenTheCacheIsCold() {
     var pin = new BomConstraint("org.codehaus.woodstox", "stax2-api", "4.3.0", "org.codehaus.stax2");
-    var expected =
-      "jig's location cache " +
-      this.tempDir.resolve("absent") +
-      " does not exist; module " +
-      "org.codehaus.stax2 needs a record, and jig creates the cache on its first lookup; an entry " +
-      "without <classifier> primes it";
 
-    assertThatThrownBy(() -> seed.write(pin))
-      .isInstanceOf(IllegalStateException.class)
-      .hasMessage(expected);
+    new RelocationSeed(this.tempDir.resolve("absent")).write(pin);
+
+    var record = this.tempDir.resolve("absent/org/codehaus/module/org.codehaus.stax2/4.3.0");
+    assertThat(record.resolve("org.codehaus.stax2-4.3.0.pom")).isRegularFile();
   }
 
   @Test

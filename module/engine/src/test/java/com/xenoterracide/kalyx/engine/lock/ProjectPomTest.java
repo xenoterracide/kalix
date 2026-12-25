@@ -30,6 +30,56 @@ class ProjectPomTest {
   }
 
   @Test
+  void readReturnsTheModuleNamesThePomDeclares() throws Exception {
+    var pom = this.tempDir.resolve("pom.xml");
+    Files.writeString(
+      pom,
+      """
+      <project xmlns="http://maven.apache.org/POM/4.0.0">
+        <dependencyManagement>
+          <dependencies>
+            <dependency>
+              <groupId>org.apache.commons</groupId>
+              <artifactId>commons-lang3</artifactId>
+              <version>3.18.0</version>
+            </dependency>
+            <dependency>
+              <groupId>org.junit.jupiter</groupId>
+              <artifactId>junit-jupiter</artifactId>
+              <version>6.1.3</version>
+              <classifier></classifier>
+            </dependency>
+            <dependency>
+              <groupId>org.codehaus.woodstox</groupId>
+              <artifactId>stax2-api</artifactId>
+              <version>4.3.0</version>
+              <classifier>org.codehaus.stax2</classifier>
+            </dependency>
+          </dependencies>
+        </dependencyManagement>
+      </project>
+      """
+    );
+
+    assertThat(ProjectPom.read(pom).constraints()).containsExactly(
+      new BomConstraint("org.apache.commons", "commons-lang3", "3.18.0", null),
+      new BomConstraint("org.junit.jupiter", "junit-jupiter", "6.1.3", null),
+      new BomConstraint("org.codehaus.woodstox", "stax2-api", "4.3.0", "org.codehaus.stax2")
+    );
+  }
+
+  @Test
+  void readRejectsAModuleNameThatIsNotAnIdentifier() throws Exception {
+    var pom = writeManagedName("../not/a-module");
+    var expected =
+      "managed entry org.apache.commons:commons-lang3 in " + pom + " declares an invalid module name: ../not/a-module";
+
+    assertThatThrownBy(() -> ProjectPom.read(pom))
+      .isInstanceOf(IllegalArgumentException.class)
+      .hasMessage(expected);
+  }
+
+  @Test
   void readReturnsTheDeclaredSubprojects() throws Exception {
     var pom = Path.of(ProjectPomTest.class.getResource("/bom/pom.xml").toURI());
 
@@ -204,6 +254,29 @@ class ProjectPomTest {
         </dependencyManagement>
       </project>
       """.formatted(version)
+    );
+    return pom;
+  }
+
+  private Path writeManagedName(String classifier) throws Exception {
+    var pom = this.tempDir.resolve("pom.xml");
+    Files.writeString(
+      pom,
+      """
+      <project xmlns="http://maven.apache.org/POM/4.0.0">
+        <modelVersion>4.0.0</modelVersion>
+        <dependencyManagement>
+          <dependencies>
+            <dependency>
+              <groupId>org.apache.commons</groupId>
+              <artifactId>commons-lang3</artifactId>
+              <version>3.18.0</version>
+              <classifier>%s</classifier>
+            </dependency>
+          </dependencies>
+        </dependencyManagement>
+      </project>
+      """.formatted(classifier)
     );
     return pom;
   }

@@ -62,6 +62,56 @@ class BuildCommandTest {
   }
 
   @Test
+  void buildResolvesADeclaredPinFromTheRunningImage() throws IOException {
+    var root = SampleProjects.writeImagePinnedTo(this.tempDir.resolve("image"));
+
+    var exit = Main.execute("build", root.toString());
+
+    assertThat(exit).isEqualTo(ExitCode.OK.value());
+    assertThat(root.resolve("out/com.example.model/classes/com/example/model/Greeter.class")).isRegularFile();
+    assertThat(root.resolve("out/com.example.model/classes/module-info.class")).isRegularFile();
+    assertThat(root.resolve(CANONICAL_LOCK)).doesNotExist();
+  }
+
+  @Test
+  void buildSeedsARelocationForADeclaredPinThatJigCannotLocate() throws IOException, InterruptedException {
+    var root = SampleProjects.writeStaxTo(this.tempDir.resolve("stax"));
+    var cache = Files.createDirectory(this.tempDir.resolve("stax-cache"));
+
+    var outcome = CliProcess.run(cache, "build", root.toString());
+
+    assertThat(outcome.exit()).as(outcome.output()).isEqualTo(ExitCode.OK.value());
+    assertThat(root.resolve("out/com.example.stax/classes/com/example/stax/Greeter.class")).isRegularFile();
+    assertThat(root.resolve("out/com.example.stax/classes/module-info.class")).isRegularFile();
+    assertThat(root.resolve(CANONICAL_LOCK)).doesNotExist();
+  }
+
+  @Test
+  void buildResolvesADeclaredOnlyBomOnAColdCache() throws IOException, InterruptedException {
+    var root = SampleProjects.writeStaxOnlyTo(this.tempDir.resolve("stax-only"));
+    var cache = Files.createDirectory(this.tempDir.resolve("stax-only-cache"));
+
+    var outcome = CliProcess.run(cache, "build", root.toString());
+
+    assertThat(outcome.exit()).as(outcome.output()).isEqualTo(ExitCode.OK.value());
+    assertThat(root.resolve("out/com.example.stax/classes/com/example/stax/Greeter.class")).isRegularFile();
+    assertThat(root.resolve("out/com.example.stax/classes/module-info.class")).isRegularFile();
+    assertThat(root.resolve(CANONICAL_LOCK)).doesNotExist();
+  }
+
+  @Test
+  void buildResolvesABomWhosePinsAllComeFromTheRunningImage() throws IOException {
+    var root = SampleProjects.writeImageOnlyTo(this.tempDir.resolve("image-only"));
+
+    var exit = Main.execute("build", root.toString());
+
+    assertThat(exit).isEqualTo(ExitCode.OK.value());
+    assertThat(root.resolve("out/com.example.model/classes/com/example/model/Greeter.class")).isRegularFile();
+    assertThat(root.resolve("out/com.example.model/classes/module-info.class")).isRegularFile();
+    assertThat(root.resolve(CANONICAL_LOCK)).doesNotExist();
+  }
+
+  @Test
   void runBuildIgnoresALegacyRootLock() throws IOException {
     var root = SampleProjects.writeTo(this.tempDir);
     var legacyLock = root.resolve("kalyx.lock");

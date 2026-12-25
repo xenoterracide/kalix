@@ -285,7 +285,7 @@ public final class Workspace {
   }
 
   private static void appendModulePath(List<String> args, Resolution resolution, List<Path> siblings) {
-    if (resolution.isEmpty() && siblings.isEmpty()) {
+    if (resolution.modulePath().isEmpty() && siblings.isEmpty()) {
       return;
     }
     args.add(MODULE_PATH_OPTION);

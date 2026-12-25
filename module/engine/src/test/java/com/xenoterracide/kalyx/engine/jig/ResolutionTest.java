@@ -36,7 +36,6 @@ class ResolutionTest {
       assertThat(resolution.addModules()).containsExactly("first.module", "second.module");
       assertThat(resolution.argfile()).isEqualTo(argfile);
       assertThat(resolution.externalArgs()).containsExactly("@" + argfile);
-      assertThat(resolution.isEmpty()).isFalse();
     }
   }
 
@@ -77,9 +76,36 @@ class ResolutionTest {
   void emptyResolutionHasNoExternalArgumentsOrArgfile() {
     var resolution = Resolution.empty();
 
-    assertThat(resolution.isEmpty()).isTrue();
+    assertThat(resolution.argfile()).isNull();
     assertThat(resolution.externalArgs()).isEmpty();
     assertThatCode(resolution::close).doesNotThrowAnyException();
+  }
+
+  @Test
+  void mergeKeepsTheExternalArgfileAndAppendsTheImageEntries() {
+    var external = new Resolution(
+      List.of(Path.of("external.jar")),
+      List.of("external.module"),
+      Path.of("resolve.args")
+    );
+    var image = new Resolution(List.of(Path.of("image.jar")), List.of("image.module"), null);
+
+    var merged = Resolution.merge(external, image);
+
+    assertThat(merged.modulePath()).containsExactly(Path.of("external.jar"), Path.of("image.jar"));
+    assertThat(merged.addModules()).containsExactly("external.module", "image.module");
+    assertThat(merged.argfile()).isEqualTo(Path.of("resolve.args"));
+  }
+
+  @Test
+  void mergeOfNoExternalsCarriesOnlyTheImageEntries() {
+    var image = new Resolution(List.of(Path.of("image.jar")), List.of("image.module"), null);
+
+    var merged = Resolution.merge(Resolution.empty(), image);
+
+    assertThat(merged.modulePath()).containsExactly(Path.of("image.jar"));
+    assertThat(merged.addModules()).containsExactly("image.module");
+    assertThat(merged.argfile()).isNull();
   }
 
   @Test

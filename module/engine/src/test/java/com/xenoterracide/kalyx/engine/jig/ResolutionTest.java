@@ -36,7 +36,6 @@ class ResolutionTest {
       assertThat(resolution.addModules()).containsExactly("first.module", "second.module");
       assertThat(resolution.argfile()).isEqualTo(argfile);
       assertThat(resolution.externalArgs()).containsExactly("@" + argfile);
-      assertThat(resolution.isEmpty()).isFalse();
     }
   }
 
@@ -77,7 +76,7 @@ class ResolutionTest {
   void emptyResolutionHasNoExternalArgumentsOrArgfile() {
     var resolution = Resolution.empty();
 
-    assertThat(resolution.isEmpty()).isTrue();
+    assertThat(resolution.argfile()).isNull();
     assertThat(resolution.externalArgs()).isEmpty();
     assertThatCode(resolution::close).doesNotThrowAnyException();
   }

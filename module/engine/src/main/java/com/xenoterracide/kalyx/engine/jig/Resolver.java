@@ -58,7 +58,7 @@ public final class Resolver {
   public Resolution resolve(Map<String, BomConstraint> pins, ModuleLookup image) {
     Objects.requireNonNull(pins, "pins");
     Objects.requireNonNull(image, "image");
-    var partition = Partition.of(pins, image);
+    var partition = Partition.of(pins, image, this.log);
     for (var constraint : partition.externals().values()) {
       if (constraint.moduleName() != null) {
         this.seed.write(constraint);
@@ -129,7 +129,7 @@ public final class Resolver {
   }
 
   private record Partition(List<Path> imageJars, List<String> imageModules, Map<String, BomConstraint> externals) {
-    private static Partition of(Map<String, BomConstraint> pins, ModuleLookup image) {
+    private static Partition of(Map<String, BomConstraint> pins, ModuleLookup image, Logger log) {
       var imageJars = new ArrayList<Path>();
       var imageModules = new ArrayList<String>();
       var externals = new LinkedHashMap<String, BomConstraint>();
@@ -137,7 +137,9 @@ public final class Resolver {
         var name = pin.getKey();
         var location = image.locate(name);
         if (location.isPresent()) {
-          imageJars.add(jarOf(name, location.orElseThrow()));
+          var jar = jarOf(name, location.orElseThrow());
+          log.debug("module {} resolves from the running image at {}", name, jar);
+          imageJars.add(jar);
           imageModules.add(name);
         } else {
           externals.put(name, pin.getValue());

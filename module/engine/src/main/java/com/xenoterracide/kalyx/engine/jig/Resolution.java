@@ -141,15 +141,6 @@ public record Resolution(
   }
 
   /**
-   * Whether this resolution has no argfile.
-   *
-   * @return true for the empty resolution
-   */
-  public boolean isEmpty() {
-    return this.argfile == null;
-  }
-
-  /**
    * The argfile option for another tool, absent for an empty resolution.
    *
    * @return the external tool arguments

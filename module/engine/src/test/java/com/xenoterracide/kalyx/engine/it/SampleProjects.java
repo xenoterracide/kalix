@@ -253,6 +253,9 @@ public final class SampleProjects {
   /**
    * Writes the Image-Pinned Sample Project's files, without a {@code kalyx.lock}: a module whose
    * pinned dependency the BOM names and the running image already loads, beside one jig locates.
+   * The image resolves the named pin only because the engine itself depends on maven-model: the
+   * test JVM's boot layer loads it. If that dependency leaves the engine, this project exercises
+   * the external path instead.
    *
    * @param dir the directory the project is written into
    * @return the project root, {@code dir} itself
@@ -272,7 +275,10 @@ public final class SampleProjects {
 
   /**
    * Writes the Image-Only Sample Project's files, without a {@code kalyx.lock}: a module whose
-   * only pinned dependency the BOM names and the running image already loads.
+   * only pinned dependency the BOM names and the running image already loads. The image resolves
+   * the pin only because the engine itself depends on maven-model: the test JVM's boot layer
+   * loads it. If that dependency leaves the engine, this project exercises the external path
+   * instead.
    *
    * @param dir the directory the project is written into
    * @return the project root, {@code dir} itself

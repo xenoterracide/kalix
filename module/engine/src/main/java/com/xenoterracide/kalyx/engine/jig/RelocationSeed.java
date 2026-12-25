@@ -14,6 +14,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Date;
 import java.util.HexFormat;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Writes the relocation record a declared module name resolves through, into jig's location
@@ -73,8 +74,8 @@ public final class RelocationSeed {
    * already holds one.
    *
    * @param pin the declared pin
-   * @throws IllegalStateException when jig's location cache does not exist; a lookup jig performs
-   *         initializes it
+   * @throws IllegalStateException when jig's location cache does not exist, naming the module and
+   *         the cache; a lookup jig performs creates the cache
    * @throws UncheckedIOException when the record cannot be written
    */
   public void write(BomConstraint pin) {
@@ -86,19 +87,29 @@ public final class RelocationSeed {
       return;
     }
     if (!Files.isDirectory(this.locations)) {
-      throw new IllegalStateException(
-        "jig's location cache " + this.locations + " does not exist; resolve a pin jig locates first"
-      );
+      throw missingCache(name);
     }
     try {
       Files.createDirectories(record);
       var content = relocationPom(name, pin);
-      Files.writeString(pom, content);
-      Files.writeString(pom.resolveSibling(pom.getFileName() + ".sha1"), sha1(content));
+      // the pom lands last: a partial write must not leave a record the skip-check above trusts
       Files.writeString(record.resolve("_remote.repositories"), repositoryMarker(pom));
+      Files.writeString(pom.resolveSibling(pom.getFileName() + ".sha1"), sha1(content));
+      Files.writeString(pom, content);
     } catch (IOException e) {
       throw new UncheckedIOException("could not write the relocation record of " + name, e);
     }
+  }
+
+  private IllegalStateException missingCache(String name) {
+    var message =
+      "jig's location cache " +
+      this.locations +
+      " does not exist; module " +
+      name +
+      " needs a record, and jig creates the cache on its first lookup; an entry without " +
+      "<classifier> primes it";
+    return new IllegalStateException(message);
   }
 
   private static String relocationPom(String name, BomConstraint pin) {
@@ -122,15 +133,20 @@ public final class RelocationSeed {
   }
 
   private Path record(String name, String version) {
-    var dot = name.lastIndexOf('.');
-    var namespace = dot < 0 ? "" : name.substring(0, dot);
-    var group = namespace.isEmpty() ? this.locations : this.locations.resolve(namespace.replace('.', '/'));
+    var namespace = namespace(name);
+    var group = namespace == null ? this.locations : this.locations.resolve(namespace.replace('.', '/'));
     return group.resolve("module").resolve(name).resolve(version);
   }
 
   private static String locationGroup(String name) {
+    var namespace = namespace(name);
+    return namespace == null ? "module" : namespace + ".module";
+  }
+
+  @Nullable
+  private static String namespace(String name) {
     var dot = name.lastIndexOf('.');
-    return dot < 0 ? "module" : name.substring(0, dot) + ".module";
+    return dot < 0 ? null : name.substring(0, dot);
   }
 
   private static String sha1(String content) {

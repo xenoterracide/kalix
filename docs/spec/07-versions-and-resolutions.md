@@ -27,11 +27,13 @@ The unlocked build resolves the `dependencyManagement` of
 - `<classifier>` declares the entry's JPMS module name when the
   coordinate cannot derive one — a moditect-injected descriptor, a name
   jig's lookup cannot guess. Blank or absent, jig's `--lookup-module`
-  names the module. A name that is not a Java identifier fails the
-  entry.
+  names the module. A name that is not an ASCII identifier fails the
+  entry. Declare a name only for artifacts jig cannot derive; a name
+  jig maps through an alias ignores the record.
 - A pin the running image already loads resolves from the boot layer's
   own jar location, never through jig. A pin that loads from no jar — a
-  JDK module — fails: the BOM cannot pin it.
+  JDK module or one linked into a runtime image — fails: the BOM cannot
+  pin it.
 - A declared external pin jig cannot locate seeds a relocation POM into
   jig's location cache before resolution. jig creates that cache on its
   first lookup, so a cold cache needs at least one pin jig locates;

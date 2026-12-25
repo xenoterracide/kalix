@@ -61,7 +61,6 @@ class ResolutionPlanTest {
       assertThat(resolution.modulePath()).containsExactly(jar);
       assertThat(resolution.addModules()).containsExactly("org.apache.commons.lang3");
       assertThat(resolution.argfile()).isEqualTo(argfile.get());
-      assertThat(resolution.isEmpty()).isFalse();
       assertThat(argfile.get()).exists();
     }
 
@@ -182,6 +181,28 @@ class ResolutionPlanTest {
     assertThat(lookups.get(0)).containsExactly("--lookup-module", "pkg:maven/org.apache.commons/commons-lang3@3.18.0");
   }
 
+  @Test
+  void resolveRejectsABomThatMapsTwoEntriesToOneModule() throws Exception {
+    writeBomWithADuplicatedName();
+    var tool = new ToolProvider() {
+      @Override
+      public String name() {
+        return "never-consulted";
+      }
+
+      @Override
+      public int run(PrintWriter out, PrintWriter err, String... args) {
+        return 0;
+      }
+    };
+
+    assertThatThrownBy(() ->
+      new ResolutionPlan(new JigTool(tool), new RelocationSeed(this.tempDir.resolve("locations"))).resolve(this.tempDir)
+    )
+      .isInstanceOf(IllegalStateException.class)
+      .hasMessage("the BOM maps two entries to module org.apache.maven.v3.model");
+  }
+
   private static Path writeArgfile(List<String> arguments, Path jar) {
     var file = Path.of(arguments.get(arguments.indexOf("--write-argfile") + 1));
     try {
@@ -230,6 +251,33 @@ class ResolutionPlanTest {
               <groupId>org.apache.maven</groupId>
               <artifactId>maven-model</artifactId>
               <version>3.10.2</version>
+              <classifier>org.apache.maven.v3.model</classifier>
+            </dependency>
+          </dependencies>
+        </dependencyManagement>
+      </project>
+      """
+    );
+  }
+
+  private void writeBomWithADuplicatedName() throws IOException {
+    var config = Files.createDirectories(this.tempDir.resolve(".config/klx"));
+    Files.writeString(
+      config.resolve("pom.xml"),
+      """
+      <project xmlns="http://maven.apache.org/POM/4.0.0">
+        <dependencyManagement>
+          <dependencies>
+            <dependency>
+              <groupId>org.apache.maven</groupId>
+              <artifactId>maven-model</artifactId>
+              <version>3.10.2</version>
+              <classifier>org.apache.maven.v3.model</classifier>
+            </dependency>
+            <dependency>
+              <groupId>org.example</groupId>
+              <artifactId>also-model</artifactId>
+              <version>1.0.0</version>
               <classifier>org.apache.maven.v3.model</classifier>
             </dependency>
           </dependencies>

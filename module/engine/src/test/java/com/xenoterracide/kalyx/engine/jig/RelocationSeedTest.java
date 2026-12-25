@@ -75,12 +75,16 @@ class RelocationSeedTest {
   void writeFailsNamingTheCacheWhenTheLocationsRootIsMissing() {
     var seed = new RelocationSeed(this.tempDir.resolve("absent"));
     var pin = new BomConstraint("org.codehaus.woodstox", "stax2-api", "4.3.0", "org.codehaus.stax2");
+    var expected =
+      "jig's location cache " +
+      this.tempDir.resolve("absent") +
+      " does not exist; module " +
+      "org.codehaus.stax2 needs a record, and jig creates the cache on its first lookup; an entry " +
+      "without <classifier> primes it";
 
     assertThatThrownBy(() -> seed.write(pin))
       .isInstanceOf(IllegalStateException.class)
-      .hasMessage(
-        "jig's location cache " + this.tempDir.resolve("absent") + " does not exist; resolve a pin jig locates first"
-      );
+      .hasMessage(expected);
   }
 
   @Test

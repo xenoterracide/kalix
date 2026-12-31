@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+SPDX-FileCopyrightText: 2026 Caleb Cushing
+
+SPDX-License-Identifier: CC-BY-NC-SA-4.0
+SPDX-License-Identifier: CC0-1.0
+-->
+<!-- The dogfood build: kalyx compiling this repository. The BOM pins an exact
+  version for every module the production descriptors require; the modules list
+  chooses the subprojects explicitly instead of discovery. Run: ./klx build . -->
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>com.xenoterracide</groupId>
+  <artifactId>kalix-dogfood</artifactId>
+  <version>0.1.0</version>
+  <packaging>pom</packaging>
+  <dependencyManagement>
+    <dependencies>
+      <!-- org.jspecify: required static by every production descriptor -->
+      <dependency>
+        <groupId>org.jspecify</groupId>
+        <artifactId>jspecify</artifactId>
+        <version>1.0.1</version>
+      </dependency>
+      <!-- info.picocli: the cli's verb adapters -->
+      <dependency>
+        <groupId>info.picocli</groupId>
+        <artifactId>picocli</artifactId>
+        <version>4.7.7</version>
+      </dependency>
+      <!-- org.apache.logging.log4j and .core: the cli app layer's logging -->
+      <dependency>
+        <groupId>org.apache.logging.log4j</groupId>
+        <artifactId>log4j-api</artifactId>
+        <version>2.26.1</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.logging.log4j</groupId>
+        <artifactId>log4j-core</artifactId>
+        <version>2.26.1</version>
+      </dependency>
+      <!-- com.netflix.tools.jig: the engine's resolver -->
+      <dependency>
+        <groupId>com.netflix</groupId>
+        <artifactId>com.netflix.tools.jig</artifactId>
+        <version>0.21.11</version>
+      </dependency>
+      <!-- org.apache.maven.v3.model: the engine's pom reader -->
+      <dependency>
+        <groupId>org.apache.maven</groupId>
+        <artifactId>maven-model</artifactId>
+        <version>3.10.2</version>
+      </dependency>
+      <!-- org.codehaus.plexus.util.xml: the pom reader's parser -->
+      <dependency>
+        <groupId>org.codehaus.plexus</groupId>
+        <artifactId>plexus-xml</artifactId>
+        <version>4.2.1</version>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+  <modules>
+    <module>module/config</module>
+    <module>module/engine</module>
+    <module>module/cli</module>
+  </modules>
+</project>

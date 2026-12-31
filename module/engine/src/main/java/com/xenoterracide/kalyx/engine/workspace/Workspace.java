@@ -162,7 +162,9 @@ public final class Workspace {
         sourcesByDir.put(this.keyOf(dir), readSources(dir.resolve(MODULE_SOURCES)));
       }
       var compiled = new ArrayList<Path>();
-      for (var module : compileOrder(this.read(List.of(), "build"))) {
+      // the ordering compile needs the closure's jars: a descriptor that imports
+      // from a required module cannot compile against a stub
+      for (var module : compileOrder(this.read(resolution.modulePath(), "build"))) {
         var sources = Objects.requireNonNull(sourcesByDir.get(module.dir()), "no sources for " + module.dir());
         this.compileModule(new ModuleSources(module, sources), compiled, resolution);
         compiled.add(this.classesDir(module.dir()));
@@ -285,7 +287,7 @@ public final class Workspace {
   }
 
   private static void appendModulePath(List<String> args, Resolution resolution, List<Path> siblings) {
-    if (resolution.isEmpty() && siblings.isEmpty()) {
+    if (resolution.modulePath().isEmpty() && siblings.isEmpty()) {
       return;
     }
     args.add(MODULE_PATH_OPTION);

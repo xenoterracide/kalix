@@ -3,9 +3,11 @@
 > Superseded in part by
 > `docs/superpowers/specs/2026-12-02-kalyx-layer-on-jig-design.md`.
 > **Implementation status:** Future design except exact-only BOM resolution.
-> The current `.config/klx/pom.xml` BOM accepts exact versions only. Wildcards,
-> ranges, version strategies, YAML declarations, toolchains, publishing, and
-> `klx` commands below are unimplemented goals.
+> The current `.config/klx/pom.xml` BOM accepts exact versions only; an entry
+> may carry its JPMS module name in `<classifier>`, and a pin the running
+> image already loads resolves from the image, not jig — see "Current BOM
+> semantics" below. Wildcards, ranges, version strategies, YAML declarations,
+> toolchains, publishing, and `klx` commands below are unimplemented goals.
 
 <!--
 SPDX-FileCopyrightText: 2026 Caleb Cushing
@@ -14,6 +16,30 @@ SPDX-License-Identifier: CC-BY-NC-SA-4.0
 -->
 
 > **Status:** 🚧 Draft
+
+## Current BOM semantics
+
+The unlocked build resolves the `dependencyManagement` of
+`.config/klx/pom.xml` directly, through jig in-process:
+
+- Versions are exact; a missing, blank, or non-literal version fails the
+  entry.
+- `<classifier>` declares the entry's JPMS module name when the
+  coordinate cannot derive one — a moditect-injected descriptor, a name
+  jig's lookup cannot guess. Blank or absent, jig's `--lookup-module`
+  names the module. A name that is not an ASCII identifier fails the
+  entry. Declare a name only for artifacts jig cannot derive; a name
+  jig maps through an alias ignores the record.
+- A pin the running image already loads resolves from the boot layer's
+  own jar location, never through jig. A pin that loads from no jar — a
+  JDK module or one linked into a runtime image — fails: the BOM cannot
+  pin it.
+- A declared external pin jig cannot locate seeds a relocation POM into
+  jig's location cache before resolution, creating the cache when no
+  lookup primed it. The BOM owns the pin's coordinates: a record that
+  relocates the name elsewhere is rewritten.
+
+Two entries mapping to one module fail. No lock is read or written.
 
 ## Repository Support
 

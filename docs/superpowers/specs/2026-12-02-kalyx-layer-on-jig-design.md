@@ -250,6 +250,13 @@ assemble` ride jig.
   `<modules>` — root-relative paths — to override discovery. Spec 05's
   conventional examples stand; output keys are the subproject's
   root-relative path, so nested subprojects cannot collide.
+- 2026-12-24: a BOM entry may carry its JPMS module name in
+  `<classifier>`; a declared name skips jig's lookup. Resolution is
+  image-first: a pin the running layer already loads resolves from that
+  layer's jar location, and a declared external jig cannot locate
+  resolves through a relocation POM seeded into jig's location cache
+  before `--add-requires`. Spec 07's "Current BOM semantics" carries the
+  details.
 
 ## Left to the builder
 

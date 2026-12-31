@@ -5,6 +5,8 @@
 package com.xenoterracide.kalyx.engine.lock;
 
 import com.xenoterracide.kalyx.engine.jig.JigTool;
+import com.xenoterracide.kalyx.engine.jig.ModuleLookup;
+import com.xenoterracide.kalyx.engine.jig.RelocationSeed;
 import com.xenoterracide.kalyx.engine.jig.Resolution;
 import com.xenoterracide.kalyx.engine.jig.Resolver;
 import java.nio.file.Path;
@@ -17,13 +19,17 @@ public final class ResolutionPlan {
 
   private final JigTool jig;
 
+  private final RelocationSeed seed;
+
   /**
-   * Binds the plan to jig.
+   * Binds the plan to jig and the seed of declared module names.
    *
    * @param jig the engine's jig tool
+   * @param seed the relocation seed
    */
-  public ResolutionPlan(JigTool jig) {
+  public ResolutionPlan(JigTool jig, RelocationSeed seed) {
     this.jig = Objects.requireNonNull(jig, "jig");
+    this.seed = Objects.requireNonNull(seed, "seed");
   }
 
   /**
@@ -35,7 +41,8 @@ public final class ResolutionPlan {
   public ResolvedProject plan(Path projectRoot) {
     Objects.requireNonNull(projectRoot, "projectRoot");
     var bom = ProjectPom.read(projectRoot.resolve(BOM_POM));
-    return new ResolvedProject(bom, new Resolver(this.jig).resolve(bom.pins(this.jig)));
+    var resolution = new Resolver(this.jig, this.seed).resolve(bom.pins(this.jig), ModuleLookup.inTheBootLayer());
+    return new ResolvedProject(bom, resolution);
   }
 
   /**

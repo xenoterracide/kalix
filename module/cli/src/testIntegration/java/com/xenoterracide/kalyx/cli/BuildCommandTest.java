@@ -10,6 +10,8 @@ import com.xenoterracide.kalyx.engine.it.SampleProjects;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -34,12 +36,12 @@ class BuildCommandTest {
   }
 
   @Test
-  void runBuildWithoutALockResolvesTheBomIntoAnEmptyCacheAndWritesNoLock() throws IOException, InterruptedException {
+  void runBuildWithoutALockResolvesTheBomIntoAnEmptyCacheAndWritesNoLock()
+    throws IOException, ExecutionException, InterruptedException, TimeoutException
+  {
     var root = SampleProjects.writeTo(this.tempDir.resolve("project"));
     var cache = Files.createDirectory(this.tempDir.resolve("cold-cache"));
-    try (var entries = Files.list(cache)) {
-      assertThat(entries).isEmpty();
-    }
+    assertThat(cache.toFile()).isEmptyDirectory();
     assertThat(root.resolve(CANONICAL_LOCK)).doesNotExist();
 
     var outcome = CliProcess.run(cache, "build", root.toString());
@@ -50,7 +52,9 @@ class BuildCommandTest {
   }
 
   @Test
-  void runBuildResolvesThroughACachePathWithSpaces() throws IOException, InterruptedException {
+  void runBuildResolvesThroughACachePathWithSpaces()
+    throws IOException, ExecutionException, InterruptedException, TimeoutException
+  {
     var root = SampleProjects.writeTo(this.tempDir.resolve("pr229 project"));
     var cache = Files.createDirectory(this.tempDir.resolve("pr229 cache"));
 
@@ -58,6 +62,60 @@ class BuildCommandTest {
 
     assertThat(outcome.exit()).as(outcome.output()).isEqualTo(ExitCode.OK.value());
     assertSampleClasses(root);
+    assertThat(root.resolve(CANONICAL_LOCK)).doesNotExist();
+  }
+
+  @Test
+  void buildResolvesADeclaredPinFromTheRunningImage() throws IOException {
+    var root = SampleProjects.writeImagePinnedTo(this.tempDir.resolve("image"));
+
+    var exit = Main.execute("build", root.toString());
+
+    assertThat(exit).isEqualTo(ExitCode.OK.value());
+    assertThat(root.resolve("out/com.example.model/classes/com/example/model/Greeter.class")).isRegularFile();
+    assertThat(root.resolve("out/com.example.model/classes/module-info.class")).isRegularFile();
+    assertThat(root.resolve(CANONICAL_LOCK)).doesNotExist();
+  }
+
+  @Test
+  void buildSeedsARelocationForADeclaredPinThatJigCannotLocate()
+    throws IOException, ExecutionException, InterruptedException, TimeoutException
+  {
+    var root = SampleProjects.writeStaxTo(this.tempDir.resolve("stax"));
+    var cache = Files.createDirectory(this.tempDir.resolve("stax-cache"));
+
+    var outcome = CliProcess.run(cache, "build", root.toString());
+
+    assertThat(outcome.exit()).as(outcome.output()).isEqualTo(ExitCode.OK.value());
+    assertThat(root.resolve("out/com.example.stax/classes/com/example/stax/Greeter.class")).isRegularFile();
+    assertThat(root.resolve("out/com.example.stax/classes/module-info.class")).isRegularFile();
+    assertThat(root.resolve(CANONICAL_LOCK)).doesNotExist();
+  }
+
+  @Test
+  void buildResolvesADeclaredOnlyBomOnAColdCache()
+    throws IOException, ExecutionException, InterruptedException, TimeoutException
+  {
+    var root = SampleProjects.writeStaxOnlyTo(this.tempDir.resolve("stax-only"));
+    var cache = Files.createDirectory(this.tempDir.resolve("stax-only-cache"));
+
+    var outcome = CliProcess.run(cache, "build", root.toString());
+
+    assertThat(outcome.exit()).as(outcome.output()).isEqualTo(ExitCode.OK.value());
+    assertThat(root.resolve("out/com.example.stax/classes/com/example/stax/Greeter.class")).isRegularFile();
+    assertThat(root.resolve("out/com.example.stax/classes/module-info.class")).isRegularFile();
+    assertThat(root.resolve(CANONICAL_LOCK)).doesNotExist();
+  }
+
+  @Test
+  void buildResolvesABomWhosePinsAllComeFromTheRunningImage() throws IOException {
+    var root = SampleProjects.writeImageOnlyTo(this.tempDir.resolve("image-only"));
+
+    var exit = Main.execute("build", root.toString());
+
+    assertThat(exit).isEqualTo(ExitCode.OK.value());
+    assertThat(root.resolve("out/com.example.model/classes/com/example/model/Greeter.class")).isRegularFile();
+    assertThat(root.resolve("out/com.example.model/classes/module-info.class")).isRegularFile();
     assertThat(root.resolve(CANONICAL_LOCK)).doesNotExist();
   }
 

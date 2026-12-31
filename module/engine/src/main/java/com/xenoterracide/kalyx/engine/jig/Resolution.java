@@ -62,6 +62,22 @@ public record Resolution(
   }
 
   /**
+   * Joins a resolution jig produced with one the running image already loaded: the image entries
+   * come last, and the external resolution keeps its argfile.
+   *
+   * @param external the resolution jig produced
+   * @param image the image-loaded modules, which carry no argfile
+   * @return the joined resolution
+   */
+  public static Resolution merge(Resolution external, Resolution image) {
+    return new Resolution(
+      Stream.concat(external.modulePath.stream(), image.modulePath.stream()).toList(),
+      Stream.concat(external.addModules.stream(), image.addModules.stream()).toList(),
+      external.argfile
+    );
+  }
+
+  /**
    * Parses the argfile jig resolved: a {@code --module-path} value line and an
    * {@code --add-modules} value line, each decoded from jig's Java argument-file quoting.
    *
@@ -122,15 +138,6 @@ public record Resolution(
       entries.add(Path.of(entry));
     }
     return List.copyOf(entries);
-  }
-
-  /**
-   * Whether this resolution has no argfile.
-   *
-   * @return true for the empty resolution
-   */
-  public boolean isEmpty() {
-    return this.argfile == null;
   }
 
   /**

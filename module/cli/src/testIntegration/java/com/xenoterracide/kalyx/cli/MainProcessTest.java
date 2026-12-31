@@ -8,6 +8,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -17,7 +19,9 @@ class MainProcessTest {
   private Path tempDir;
 
   @Test
-  void theRealProcessReportsTheBuildsVersion() throws IOException, InterruptedException {
+  void theRealProcessReportsTheBuildsVersion()
+    throws IOException, ExecutionException, InterruptedException, TimeoutException
+  {
     var outcome = CliProcess.run(this.tempDir, "--version");
 
     assertThat(outcome.exit()).as(outcome.output()).isEqualTo(ExitCode.OK.value());
@@ -25,7 +29,9 @@ class MainProcessTest {
   }
 
   @Test
-  void theRealProcessPrintsItsUsageOnHelp() throws IOException, InterruptedException {
+  void theRealProcessPrintsItsUsageOnHelp()
+    throws IOException, ExecutionException, InterruptedException, TimeoutException
+  {
     var outcome = CliProcess.run(this.tempDir, "--help");
 
     assertThat(outcome.exit()).as(outcome.output()).isEqualTo(ExitCode.OK.value());

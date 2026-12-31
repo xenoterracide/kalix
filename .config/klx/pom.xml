@@ -55,7 +55,7 @@ SPDX-License-Identifier: CC0-1.0
       <dependency>
         <groupId>org.codehaus.plexus</groupId>
         <artifactId>plexus-xml</artifactId>
-        <version>4.2.1</version>
+        <version>4.2.2</version>
         <classifier>org.codehaus.plexus.util.xml</classifier>
       </dependency>
     </dependencies>

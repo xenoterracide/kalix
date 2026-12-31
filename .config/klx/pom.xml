@@ -49,12 +49,14 @@ SPDX-License-Identifier: CC0-1.0
         <groupId>org.apache.maven</groupId>
         <artifactId>maven-model</artifactId>
         <version>3.10.2</version>
+        <classifier>org.apache.maven.v3.model</classifier>
       </dependency>
       <!-- org.codehaus.plexus.util.xml: the pom reader's parser -->
       <dependency>
         <groupId>org.codehaus.plexus</groupId>
         <artifactId>plexus-xml</artifactId>
         <version>4.2.1</version>
+        <classifier>org.codehaus.plexus.util.xml</classifier>
       </dependency>
     </dependencies>
   </dependencyManagement>

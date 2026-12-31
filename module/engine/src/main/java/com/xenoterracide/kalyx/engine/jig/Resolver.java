@@ -9,9 +9,11 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.io.UncheckedIOException;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -28,30 +30,55 @@ public final class Resolver {
 
   private final JigTool jig;
 
+  private final RelocationSeed seed;
+
   /**
-   * Binds the resolver to jig.
+   * Binds the resolver to jig and the seed of declared module names.
    *
    * @param jig the engine's jig tool
+   * @param seed the relocation seed
    */
-  public Resolver(JigTool jig) {
+  public Resolver(JigTool jig, RelocationSeed seed) {
     this.jig = Objects.requireNonNull(jig, "jig");
+    this.seed = Objects.requireNonNull(seed, "seed");
   }
 
   /**
-   * Resolves a BOM's compile-time closure.
+   * Resolves a BOM's compile-time closure: the pins the running image already loads resolve from
+   * the image, and the rest resolve through jig, with each declared external seeding its
+   * relocation record first.
    *
    * @param pins the BOM's pins, module name to constraint
+   * @param image where the running image already loads modules from
    * @return the resolution, whose argfile the caller must close
-   * @throws IllegalStateException when jig's resolve exits nonzero, with its output
+   * @throws IllegalStateException when an image pin loads from no jar, or jig's resolve exits
+   *         nonzero, with its output
    * @throws UncheckedIOException when the argfile cannot be written, read, or deleted
    */
-  public Resolution resolve(Map<String, BomConstraint> pins) {
-    var requirements = pins
+  public Resolution resolve(Map<String, BomConstraint> pins, ModuleLookup image) {
+    Objects.requireNonNull(pins, "pins");
+    Objects.requireNonNull(image, "image");
+    var partition = Partition.of(pins, image, this.log);
+    for (var constraint : partition.externals().values()) {
+      if (constraint.moduleName() != null) {
+        this.seed.write(constraint);
+      }
+    }
+    var requirements = partition
+      .externals()
       .entrySet()
       .stream()
       .map(entry -> entry.getKey() + "@" + entry.getValue().version())
       .toList();
-    return this.run(requirements, "kalyx-resolve-", "could not resolve the BOM closure");
+    var external = this.run(requirements, "kalyx-resolve-", "could not resolve the BOM closure");
+    return Resolution.merge(external, partition.imageResolution());
+  }
+
+  private static Path jarOf(String name, URI location) {
+    if (!"file".equals(location.getScheme())) {
+      throw new IllegalStateException("module " + name + " loads from " + location + ", not a jar the BOM can pin");
+    }
+    return Path.of(location);
   }
 
   private static List<String> resolveArgs(List<String> requirements) {
@@ -98,6 +125,31 @@ public final class Resolver {
       this.log.debug("the closure resolves {} root modules", resolved.addModules().size());
       retainArgfile.set(true);
       return resolved;
+    }
+  }
+
+  private record Partition(List<Path> imageJars, List<String> imageModules, Map<String, BomConstraint> externals) {
+    private static Partition of(Map<String, BomConstraint> pins, ModuleLookup image, Logger log) {
+      var imageJars = new ArrayList<Path>();
+      var imageModules = new ArrayList<String>();
+      var externals = new LinkedHashMap<String, BomConstraint>();
+      for (var pin : pins.entrySet()) {
+        var name = pin.getKey();
+        var location = image.locate(name);
+        if (location.isPresent()) {
+          var jar = jarOf(name, location.orElseThrow());
+          log.debug("module {} resolves from the running image at {}", name, jar);
+          imageJars.add(jar);
+          imageModules.add(name);
+        } else {
+          externals.put(name, pin.getValue());
+        }
+      }
+      return new Partition(imageJars, imageModules, externals);
+    }
+
+    private Resolution imageResolution() {
+      return new Resolution(this.imageJars, this.imageModules, null);
     }
   }
 }

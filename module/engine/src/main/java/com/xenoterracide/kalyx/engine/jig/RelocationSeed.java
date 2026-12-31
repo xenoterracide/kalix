@@ -11,7 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.Date;
+import java.time.Instant;
 import java.util.HexFormat;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
@@ -115,7 +115,7 @@ public final class RelocationSeed {
       "#NOTE: This is a Maven Resolver internal implementation file, " +
       "its format can be changed without prior notice.\n" +
       "#" +
-      new Date() +
+      Instant.now() +
       "\n" +
       pom.getFileName() +
       ">jig-location=\n";

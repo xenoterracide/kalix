@@ -15,7 +15,6 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 final class CliProcess {
 
@@ -46,17 +45,15 @@ final class CliProcess {
     var process = builder.redirectErrorStream(true).start();
     var output = new FutureTask<>(() -> new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8));
     Thread.startVirtualThread(output);
-    var completed = new AtomicBoolean();
     try {
       if (!process.waitFor(timeout)) {
         destroy(process);
         throw new IOException("CLI process timed out after " + timeout + "\n" + output(output));
       }
-      var outcome = new Outcome(process.exitValue(), output(output));
-      completed.set(true);
-      return outcome;
+      return new Outcome(process.exitValue(), output(output));
     } finally {
-      if (!completed.get()) {
+      // the output never arrived: kill the process and stop reading
+      if (!output.isDone()) {
         destroy(process);
         output.cancel(true);
       }

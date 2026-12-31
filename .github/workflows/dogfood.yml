@@ -29,9 +29,9 @@ jobs:
       - name: kalyx builds kalyx
         run: |
           ./klx build .
-          test -d out/module/cli/classes
-          test -d out/module/config/classes
-          test -d out/module/engine/classes
+          test -f out/module/cli/classes/module-info.class
+          test -f out/module/config/classes/module-info.class
+          test -f out/module/engine/classes/module-info.class
         env:
           GH_USERNAME: ${{ github.actor }}
           GH_TOKEN: ${{ github.token }}

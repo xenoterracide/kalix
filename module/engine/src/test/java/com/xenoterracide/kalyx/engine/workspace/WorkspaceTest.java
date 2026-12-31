@@ -596,14 +596,9 @@ class WorkspaceTest {
     Files.createDirectories(output);
     var javac = ToolProvider.findFirst("javac").orElseThrow();
     var out = new StringWriter();
-    var code = javac.run(
-      new PrintWriter(out),
-      new PrintWriter(new StringWriter()),
-      "-d",
-      output.toString(),
-      source.toString()
-    );
-    assertThat(code).as("javac of the fake BOM dep: %s", out).isZero();
+    var err = new StringWriter();
+    var code = javac.run(new PrintWriter(out), new PrintWriter(err), "-d", output.toString(), source.toString());
+    assertThat(code).as("javac of the fake BOM dep: %s%s", out, err).isZero();
     return output;
   }
 
@@ -635,15 +630,16 @@ class WorkspaceTest {
     Files.createDirectories(output);
     var javac = ToolProvider.findFirst("javac").orElseThrow();
     var out = new StringWriter();
+    var err = new StringWriter();
     var code = javac.run(
       new PrintWriter(out),
-      new PrintWriter(new StringWriter()),
+      new PrintWriter(err),
       "-d",
       output.toString(),
       source.resolve("module-info.java").toString(),
       annotations.resolve("Marker.java").toString()
     );
-    assertThat(code).as("javac of the fake annotated dep: %s", out).isZero();
+    assertThat(code).as("javac of the fake annotated dep: %s%s", out, err).isZero();
     return output;
   }
 }

@@ -260,6 +260,28 @@ class WorkspaceTest {
   }
 
   @Test
+  void compileAllCompilesADescriptorThatImportsFromAResolvedModule() throws Exception {
+    var dep = this.compileFakeAnnotatedDep();
+    var source = this.tempDir.resolve("com.example.app/src/main/java");
+    Files.createDirectories(source);
+    Files.writeString(
+      source.resolve("module-info.java"),
+      """
+      import com.example.annotations.Marker;
+
+      @Marker
+      module com.example.app {
+        requires fake.bom.dep;
+      }
+      """
+    );
+
+    new Workspace(this.tempDir).compileAll(new Resolution(List.of(dep), List.of("fake.bom.dep"), null));
+
+    assertThat(this.tempDir.resolve("out/com.example.app/classes/module-info.class")).isRegularFile();
+  }
+
+  @Test
   void compileAllRemovesClassesOfDeletedSources() throws Exception {
     var root = this.tempDir;
     writeModuleTo(root, "com.example.app");
@@ -582,6 +604,46 @@ class WorkspaceTest {
       source.toString()
     );
     assertThat(code).as("javac of the fake BOM dep: %s", out).isZero();
+    return output;
+  }
+
+  private Path compileFakeAnnotatedDep() throws IOException {
+    var source = this.tempDir.resolve("fake-annotated-dep/src");
+    var annotations = source.resolve("com/example/annotations");
+    Files.createDirectories(annotations);
+    Files.writeString(
+      source.resolve("module-info.java"),
+      """
+      module fake.bom.dep {
+        exports com.example.annotations;
+      }
+      """
+    );
+    Files.writeString(
+      annotations.resolve("Marker.java"),
+      """
+      package com.example.annotations;
+
+      import java.lang.annotation.ElementType;
+      import java.lang.annotation.Target;
+
+      @Target(ElementType.MODULE)
+      public @interface Marker {}
+      """
+    );
+    var output = this.tempDir.resolve("fake-annotated-dep-out");
+    Files.createDirectories(output);
+    var javac = ToolProvider.findFirst("javac").orElseThrow();
+    var out = new StringWriter();
+    var code = javac.run(
+      new PrintWriter(out),
+      new PrintWriter(new StringWriter()),
+      "-d",
+      output.toString(),
+      source.resolve("module-info.java").toString(),
+      annotations.resolve("Marker.java").toString()
+    );
+    assertThat(code).as("javac of the fake annotated dep: %s", out).isZero();
     return output;
   }
 }

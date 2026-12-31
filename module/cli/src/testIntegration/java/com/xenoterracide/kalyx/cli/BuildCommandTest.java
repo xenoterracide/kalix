@@ -10,6 +10,8 @@ import com.xenoterracide.kalyx.engine.it.SampleProjects;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -34,12 +36,12 @@ class BuildCommandTest {
   }
 
   @Test
-  void runBuildWithoutALockResolvesTheBomIntoAnEmptyCacheAndWritesNoLock() throws IOException, InterruptedException {
+  void runBuildWithoutALockResolvesTheBomIntoAnEmptyCacheAndWritesNoLock()
+    throws IOException, ExecutionException, InterruptedException, TimeoutException
+  {
     var root = SampleProjects.writeTo(this.tempDir.resolve("project"));
     var cache = Files.createDirectory(this.tempDir.resolve("cold-cache"));
-    try (var entries = Files.list(cache)) {
-      assertThat(entries).isEmpty();
-    }
+    assertThat(cache.toFile()).isEmptyDirectory();
     assertThat(root.resolve(CANONICAL_LOCK)).doesNotExist();
 
     var outcome = CliProcess.run(cache, "build", root.toString());
@@ -50,7 +52,9 @@ class BuildCommandTest {
   }
 
   @Test
-  void runBuildResolvesThroughACachePathWithSpaces() throws IOException, InterruptedException {
+  void runBuildResolvesThroughACachePathWithSpaces()
+    throws IOException, ExecutionException, InterruptedException, TimeoutException
+  {
     var root = SampleProjects.writeTo(this.tempDir.resolve("pr229 project"));
     var cache = Files.createDirectory(this.tempDir.resolve("pr229 cache"));
 
@@ -74,7 +78,9 @@ class BuildCommandTest {
   }
 
   @Test
-  void buildSeedsARelocationForADeclaredPinThatJigCannotLocate() throws IOException, InterruptedException {
+  void buildSeedsARelocationForADeclaredPinThatJigCannotLocate()
+    throws IOException, ExecutionException, InterruptedException, TimeoutException
+  {
     var root = SampleProjects.writeStaxTo(this.tempDir.resolve("stax"));
     var cache = Files.createDirectory(this.tempDir.resolve("stax-cache"));
 
@@ -87,7 +93,9 @@ class BuildCommandTest {
   }
 
   @Test
-  void buildResolvesADeclaredOnlyBomOnAColdCache() throws IOException, InterruptedException {
+  void buildResolvesADeclaredOnlyBomOnAColdCache()
+    throws IOException, ExecutionException, InterruptedException, TimeoutException
+  {
     var root = SampleProjects.writeStaxOnlyTo(this.tempDir.resolve("stax-only"));
     var cache = Files.createDirectory(this.tempDir.resolve("stax-only-cache"));
 

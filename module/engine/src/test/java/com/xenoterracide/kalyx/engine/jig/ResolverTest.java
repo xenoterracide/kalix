@@ -38,13 +38,7 @@ class ResolverTest {
 
       @Override
       public int run(PrintWriter out, PrintWriter err, String... args) {
-        var file = Path.of(args[List.of(args).indexOf("--write-argfile") + 1]);
-        argfile.set(file);
-        try {
-          Files.writeString(file, "--add-modules\norg.junit.jupiter\n");
-        } catch (IOException e) {
-          throw new IllegalStateException("could not write the malformed argfile", e);
-        }
+        argfile.set(Argfiles.write(List.of(args), "--add-modules\norg.junit.jupiter\n"));
         return 0;
       }
     };
@@ -58,7 +52,7 @@ class ResolverTest {
   }
 
   @Test
-  void preservesJigFailureWhenArgfileDeletionFails() throws IOException {
+  void preservesJigFailureWhenArgfileDeletionFails() {
     var argfile = new AtomicReference<Path>();
     var tool = new ToolProvider() {
       @Override
@@ -77,18 +71,14 @@ class ResolverTest {
     var resolver = new Resolver(new JigTool(tool), new RelocationSeed(this.tempDir.resolve("locations")));
     var pins = Map.of("m", new BomConstraint("g", "a", "1.0"));
 
-    try {
-      assertThatThrownBy(() -> resolver.resolve(pins, NO_IMAGE))
-        .isInstanceOf(IllegalStateException.class)
-        .hasMessage("jig resolve failed (exit 1):\n")
-        .satisfies(failure -> assertThat(failure.getSuppressed()).singleElement().isInstanceOf(IOException.class));
-    } finally {
-      deleteBlockedArgfile(argfile.get());
-    }
+    assertThatThrownBy(() -> resolver.resolve(pins, NO_IMAGE))
+      .isInstanceOf(IllegalStateException.class)
+      .hasMessage("jig resolve failed (exit 1):\n")
+      .satisfies(failure -> assertThat(failure.getSuppressed()).singleElement().isInstanceOf(IOException.class));
   }
 
   @Test
-  void preservesProviderFailureWhenArgfileDeletionFails() throws IOException {
+  void preservesProviderFailureWhenArgfileDeletionFails() {
     var argfile = new AtomicReference<Path>();
     var providerFailure = new IllegalArgumentException("provider resolve failed");
     var tool = new ToolProvider() {
@@ -108,13 +98,9 @@ class ResolverTest {
     var resolver = new Resolver(new JigTool(tool), new RelocationSeed(this.tempDir.resolve("locations")));
     var pins = Map.of("m", new BomConstraint("g", "a", "1.0"));
 
-    try {
-      assertThatThrownBy(() -> resolver.resolve(pins, NO_IMAGE))
-        .isSameAs(providerFailure)
-        .satisfies(failure -> assertThat(failure.getSuppressed()).singleElement().isInstanceOf(IOException.class));
-    } finally {
-      deleteBlockedArgfile(argfile.get());
-    }
+    assertThatThrownBy(() -> resolver.resolve(pins, NO_IMAGE))
+      .isSameAs(providerFailure)
+      .satisfies(failure -> assertThat(failure.getSuppressed()).singleElement().isInstanceOf(IOException.class));
   }
 
   @Test
@@ -161,7 +147,7 @@ class ResolverTest {
       public int run(PrintWriter out, PrintWriter err, String... args) {
         var arguments = List.of(args);
         resolveArgs.set(arguments);
-        argfile.set(writeArgfile(arguments, externalJar, "e"));
+        argfile.set(Argfiles.write(arguments, externalJar, "e"));
         return 0;
       }
     };
@@ -195,7 +181,7 @@ class ResolverTest {
         var arguments = List.of(args);
         var record = locations.resolve("org/codehaus/module/org.codehaus.stax2/4.3.0/org.codehaus.stax2-4.3.0.pom");
         seededAtResolveTime.set(Files.isRegularFile(record));
-        writeArgfile(arguments, staxJar, "org.codehaus.stax2");
+        Argfiles.write(arguments, staxJar, "org.codehaus.stax2");
         return 0;
       }
     };
@@ -244,20 +230,5 @@ class ResolverTest {
     } catch (IOException e) {
       throw new IllegalStateException("could not block the argfile", e);
     }
-  }
-
-  private static void deleteBlockedArgfile(Path argfile) throws IOException {
-    Files.delete(argfile.resolve("entry"));
-    Files.delete(argfile);
-  }
-
-  private static Path writeArgfile(List<String> arguments, Path jar, String module) {
-    var file = Path.of(arguments.get(arguments.indexOf("--write-argfile") + 1));
-    try {
-      Files.writeString(file, "--module-path\n" + jar + "\n--add-modules\n" + module + "\n");
-    } catch (IOException e) {
-      throw new IllegalStateException("could not write the argfile", e);
-    }
-    return file;
   }
 }

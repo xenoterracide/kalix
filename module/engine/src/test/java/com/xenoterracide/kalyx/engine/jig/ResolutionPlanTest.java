@@ -10,7 +10,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.xenoterracide.kalyx.engine.lock.ResolutionPlan;
 import java.io.IOException;
 import java.io.PrintWriter;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -47,7 +46,7 @@ class ResolutionPlanTest {
           return 0;
         }
         resolveArgs.set(arguments);
-        argfile.set(writeArgfile(arguments, jar));
+        argfile.set(Argfiles.write(arguments, jar, "org.apache.commons.lang3"));
         return 0;
       }
     };
@@ -98,7 +97,7 @@ class ResolutionPlanTest {
           out.println("org.apache.commons.lang3");
           return 0;
         }
-        argfile.set(writeArgfile(arguments, jar));
+        argfile.set(Argfiles.write(arguments, jar, "org.apache.commons.lang3"));
         return 0;
       }
     };
@@ -157,7 +156,7 @@ class ResolutionPlanTest {
       public int run(PrintWriter out, PrintWriter err, String... args) {
         var arguments = List.of(args);
         if (!arguments.contains("--lookup-module")) {
-          argfile.set(writeArgfile(arguments, jar));
+          argfile.set(Argfiles.write(arguments, jar, "org.apache.commons.lang3"));
           return 0;
         }
         lookups.add(arguments);
@@ -201,16 +200,6 @@ class ResolutionPlanTest {
     )
       .isInstanceOf(IllegalStateException.class)
       .hasMessage("the BOM maps two entries to module org.apache.maven.v3.model");
-  }
-
-  private static Path writeArgfile(List<String> arguments, Path jar) {
-    var file = Path.of(arguments.get(arguments.indexOf("--write-argfile") + 1));
-    try {
-      Files.writeString(file, "--module-path\n" + jar + "\n--add-modules\norg.apache.commons.lang3\n");
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
-    }
-    return file;
   }
 
   private void writeBom() throws IOException {

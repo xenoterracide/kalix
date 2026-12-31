@@ -24,7 +24,9 @@ final class CliProcess {
 
   private CliProcess() {}
 
-  static Outcome run(Path cacheHome, String... args) throws IOException, InterruptedException {
+  static Outcome run(Path cacheHome, String... args)
+    throws IOException, ExecutionException, InterruptedException, TimeoutException
+  {
     var command = new ArrayList<String>();
     command.add(ProcessHandle.current().info().command().orElseThrow());
     command.addAll(
@@ -41,7 +43,9 @@ final class CliProcess {
     return run(builder, PROCESS_TIMEOUT);
   }
 
-  static Outcome run(ProcessBuilder builder, Duration timeout) throws IOException, InterruptedException {
+  static Outcome run(ProcessBuilder builder, Duration timeout)
+    throws IOException, ExecutionException, InterruptedException, TimeoutException
+  {
     var process = builder.redirectErrorStream(true).start();
     var output = new FutureTask<>(() -> new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8));
     Thread.startVirtualThread(output);
@@ -60,14 +64,10 @@ final class CliProcess {
     }
   }
 
-  private static String output(FutureTask<String> output) throws IOException, InterruptedException {
-    try {
-      return output.get(OUTPUT_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-    } catch (ExecutionException e) {
-      throw new IOException("could not read CLI process output", e.getCause());
-    } catch (TimeoutException e) {
-      throw new IOException("timed out waiting for CLI process output", e);
-    }
+  private static String output(FutureTask<String> output)
+    throws ExecutionException, InterruptedException, TimeoutException
+  {
+    return output.get(OUTPUT_TIMEOUT_SECONDS, TimeUnit.SECONDS);
   }
 
   private static void destroy(Process process) {
